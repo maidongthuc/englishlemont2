@@ -99,6 +99,11 @@ a.icon-btn { text-decoration: none; }
 .choice:active { transform: translate(4px,4px); box-shadow: 2px 2px 0 var(--ink); }
 .choice-library { background: #fff3c4; }
 .choice-mine { background: #dcecfb; }
+.choice-review { background: #e3f4ea; }
+.mini-card {
+  display: grid; place-items: center; width: 70px; height: 70px; border: 2px solid var(--ink); border-radius: 10px;
+  background: var(--paper); box-shadow: 3px 3px 0 var(--ink); font-size: 2.2rem; font-weight: 700; transform: rotate(-4deg);
+}
 .choice-art { display: flex; align-items: flex-end; gap: 8px; height: 92px; margin-bottom: 10px; }
 .mini-book {
   width: 46px; height: 64px; border: 2px solid var(--ink); border-radius: 3px 7px 7px 3px;
@@ -152,6 +157,16 @@ a.icon-btn { text-decoration: none; }
 .badge { padding: 0 7px; border-radius: 999px; font-size: .75rem; font-weight: 700; white-space: nowrap; }
 .badge.done { background: #e6f5ec; color: #2e7d4f; }
 .badge.wrong { background: #fdecea; color: var(--danger); }
+.badge.review { background: #fff1d6; color: #9a5b00; }
+
+/* ---------- Review ---------- */
+.review-actions { margin-bottom: 4px; }
+.review-item { display: flex; gap: 10px 16px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 14px 0; border-bottom: 1.5px solid var(--rule); }
+.review-item:last-child { border-bottom: 0; }
+.review-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 260px; overflow-wrap: anywhere; }
+.review-term { font-weight: 700; }
+.review-meaning { padding-left: 10px; border-left: 3px solid var(--highlight); }
+.review-from { font-size: .85rem; color: var(--muted); }
 .item > button.sentence .text { flex: 1; }
 .empty { text-align: center; color: var(--muted); padding: 28px 0; margin: 0; }
 

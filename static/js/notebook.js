@@ -137,7 +137,7 @@ $("form").addEventListener("submit", async (e) => {
 $("cancel-btn").addEventListener("click", () => { resetForm(); showMsg(""); });
 
 function badges(it) {
-  const html = MODES.map(m => [m, MODE_NAMES[m]]).map(([m, name]) => {
+  const html = (it.review ? `<span class="badge review">Review</span>` : "") + MODES.map(m => [m, MODE_NAMES[m]]).map(([m, name]) => {
     const x = stateOf(it, m);
     return x === "done" ? `<span class="badge done">${name} ✓</span>`
       : x === "wrong" ? `<span class="badge wrong">${name} ✗</span>` : "";
@@ -186,6 +186,7 @@ function renderBook() {
             <p class="meaning">${esc(it.meaning)}</p>
             <div class="row">
               <button class="icon-btn" data-act="speak">Listen</button>
+              <button class="icon-btn" data-act="review">${it.review ? "Remove from review" : "Add to review"}</button>
               ${it.progress ? `<button class="icon-btn" data-act="reset">Reset</button>` : ""}
               ${editable ? `<button class="icon-btn" data-act="edit">Edit</button>
               <button class="icon-btn danger" data-act="delete">Delete</button>` : ""}
@@ -204,6 +205,8 @@ $("list").addEventListener("click", (e) => {
   if (act === "speak") speak(it.term);
   // Tiến độ là của riêng mỗi người, nên câu trong Library cũng reset được
   if (act === "reset") resetSentence(it);
+  // Danh sách ôn tập cũng là của riêng mỗi người
+  if (act === "review") toggleReview(it).then(renderBook);
   if (!canEdit(books.find(b => b.id === it.notebookId))) return;
   if (act === "edit") {
     editingId = it.id;

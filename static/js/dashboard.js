@@ -4,7 +4,7 @@ let currentArea = null; // "library" | "mine" | null (đang ở màn hình chọ
 
 function showHome() {
   currentArea = null;
-  $("view-shelf").hidden = true; $("view-book").hidden = true; $("view-home").hidden = false;
+  $("view-shelf").hidden = true; $("view-book").hidden = true; $("view-review").hidden = true; $("view-home").hidden = false;
   document.title = "My English Notebooks";
   renderShelf();
   window.scrollTo(0, 0);
@@ -43,6 +43,8 @@ function renderShelf() {
     : "Lessons prepared for everyone. Your progress is your own.";
   $("library-count").textContent = areaCount(books.filter(b => b.library));
   $("mine-count").textContent = areaCount(books.filter(b => !b.library));
+  const r = items.filter(it => it.review).length;
+  $("review-count").textContent = `${r} ${r === 1 ? "sentence" : "sentences"}`;
   fillShelf($("shelf-library"), books.filter(b => b.library),
     isAdmin ? "The Library is empty. Add the first notebook above." : "The Library is empty for now.");
   fillShelf($("shelf"), books.filter(b => !b.library),

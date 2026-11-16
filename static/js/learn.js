@@ -23,6 +23,7 @@ function playCorrect() {
   } catch {}
 }
 
+let learnSource = "book"; // "book": câu của sổ đang mở; "review": danh sách ôn tập
 let learnMode = "meaning"; // "meaning": xem nghĩa rồi gõ câu; "listen": nghe rồi gõ câu; "speak": đọc to câu tiếng Anh
 let queue = [], qIndex = 0, total = 0, done = 0, score = 0, mistakes = [], answered = false;
 
@@ -80,8 +81,11 @@ $("learn-random").addEventListener("change", (e) => {
 });
 
 function startLearn(list, mode = learnMode) {
-  const b = books.find(x => x.id === currentBook); if (!b) return;
-  if (!list.length) { alert("This notebook has no sentences to learn yet."); return; }
+  const fromReview = learnSource === "review";
+  const b = fromReview ? { name: "Review", color: "#a8dcc1" } : books.find(x => x.id === currentBook);
+  if (!b) return;
+  if (!list.length) { alert(fromReview ? "Your review list is empty." : "This notebook has no sentences to learn yet."); return; }
+  $("learn-back").textContent = fromReview ? "‹ Back to Review" : "‹ Back to notebook";
   learnMode = mode;
   const listen = mode === "listen", speaking = mode === "speak";
   $("learn-intro").textContent = listen ? "Listen to the sentence, then type what you hear."
@@ -99,7 +103,7 @@ function startLearn(list, mode = learnMode) {
   $("learn-audio").hidden = !listen;
   queue = arrange(list); qIndex = 0; total = list.length; done = 0; score = 0; mistakes = [];
   $("learn-title").innerHTML = `<span class="hl" style="background:linear-gradient(transparent 55%, ${esc(b.color)} 55%)">${MODE_NAMES[mode]}: ${esc(b.name)}</span>`;
-  $("view-book").hidden = true; $("view-learn").hidden = false;
+  $("view-book").hidden = true; $("view-review").hidden = true; $("view-learn").hidden = false;
   $("learn-card").hidden = false; $("learn-done").hidden = true;
   showQuestion();
   window.scrollTo(0, 0);
@@ -227,8 +231,15 @@ function reveal(correct) {
     ? `<div>✓ Correct!</div>${answer}`
     : `<div>✗ The answer is:</div>${answer}<div class="hint">This sentence will come back later until you get it right.</div>`;
   if (learnMode === "speak" && !correct && $("learn-input").value) fb.insertAdjacentHTML("beforeend", `<div class="hint">You said: ${esc($("learn-input").value)}</div>`);
-  fb.insertAdjacentHTML("beforeend", `<div class="row"><button type="button" class="icon-btn" id="learn-listen">Listen</button></div>`);
+  const reviewLabel = () => it.review ? "✓ In review" : "+ Add to review";
+  fb.insertAdjacentHTML("beforeend", `<div class="row"><button type="button" class="icon-btn" id="learn-listen">Listen</button>`
+    + `<button type="button" class="icon-btn" id="learn-review-toggle">${reviewLabel()}</button></div>`);
   $("learn-listen").addEventListener("click", () => speak(it.term));
+  $("learn-review-toggle").addEventListener("click", async () => {
+    await toggleReview(it);
+    $("learn-review-toggle").textContent = reviewLabel();
+    $("learn-next").focus();
+  });
   fb.hidden = false;
   $("learn-input").disabled = true;
   $("learn-check").hidden = true; $("learn-skip").hidden = true; $("learn-next").hidden = false;
@@ -263,6 +274,7 @@ $("learn-next").addEventListener("click", nextQuestion);
 
 // Chỉ làm các câu chưa làm hoặc làm sai; xong hết thì hỏi có muốn làm lại tất cả không
 async function startPending(mode) {
+  learnSource = "book";
   const mine = items.filter(it => it.notebookId === currentBook);
   const pending = mine.filter(it => isPending(it, mode));
   if (mine.length && !pending.length) {
@@ -291,12 +303,14 @@ document.addEventListener("keydown", (e) => {
   clearTimeout(sayTimer);
   speak(queue[qIndex].term);
 });
-$("learn-again").addEventListener("click", () => startLearn(items.filter(it => it.notebookId === currentBook)));
+$("learn-again").addEventListener("click", () => startLearn(
+  learnSource === "review" ? reviewItems() : items.filter(it => it.notebookId === currentBook)));
 $("learn-retry").addEventListener("click", () => startLearn(mistakes));
 $("learn-back").addEventListener("click", () => {
   if (synth) synth.cancel();
   stopRecording(true);
-  $("view-learn").hidden = true; $("view-book").hidden = false;
-  renderBook();
+  $("view-learn").hidden = true;
+  if (learnSource === "review") { $("view-review").hidden = false; renderReview(); }
+  else { $("view-book").hidden = false; renderBook(); }
   window.scrollTo(0, 0);
 });

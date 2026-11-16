@@ -5,6 +5,7 @@
 --   Library notebooks: everyone who is signed in can open and learn them; only admins can change them.
 --   My notebooks:      each person's own notebooks; only they can see and change them.
 --   Progress:          each person has their own Learn / Listen / Speak progress, also on Library notebooks.
+--   Review:            each person's own list of sentences to practise again, from any notebook.
 
 -- ===== Admins =====
 create table if not exists public.admins (
@@ -72,10 +73,20 @@ create table if not exists public.progress (
 );
 create index if not exists progress_item_id_idx on public.progress (item_id);
 
+-- ===== Review (sentences each person added to their own review list) =====
+create table if not exists public.review_items (
+  user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  item_id text not null references public.items (id) on delete cascade,
+  added_at timestamptz not null default now(),
+  primary key (user_id, item_id)
+);
+create index if not exists review_items_item_id_idx on public.review_items (item_id);
+
 -- ===== Access rules =====
 alter table public.notebooks enable row level security;
 alter table public.items enable row level security;
 alter table public.progress enable row level security;
+alter table public.review_items enable row level security;
 
 -- The old rules let anyone with the key read and write everything
 drop policy if exists "app can read and write" on public.notebooks;
@@ -106,6 +117,12 @@ create policy "change sentences of editable notebooks" on public.items
   with check (exists (select 1 from public.notebooks n where n.id = notebook_id
                       and ((n.is_library and public.is_admin()) or (not n.is_library and n.owner_id = auth.uid()))));
 
+drop policy if exists "own review list" on public.review_items;
+create policy "own review list" on public.review_items
+  for all to authenticated
+  using (user_id = auth.uid())
+  with check (user_id = auth.uid());
+
 drop policy if exists "own progress" on public.progress;
 create policy "own progress" on public.progress
   for all to authenticated
@@ -134,10 +151,12 @@ as $$
       select jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
         'id', i.id, 'notebookId', i.notebook_id, 'term', i.term, 'meaning', i.meaning,
         'progress', coalesce(p.progress, case when public.is_admin() then i.legacy_progress end),
+        'review', case when r.item_id is not null then true end,
         'createdAt', i.created_at
       )) order by i.position, i.id)
       from public.items i
       left join public.progress p on p.item_id = i.id and p.user_id = auth.uid()
+      left join public.review_items r on r.item_id = i.id and r.user_id = auth.uid()
     ), '[]'::jsonb)
   );
 $$;
@@ -199,6 +218,20 @@ begin
     and p.item_id not in (
       select i->>'id' from jsonb_array_elements(p_items) i
       where jsonb_typeof(i->'progress') = 'object' and i->'progress' <> '{}'::jsonb
+    );
+
+  -- This person's review list: the sentences sent with "review": true
+  insert into public.review_items (user_id, item_id)
+  select auth.uid(), i->>'id'
+  from jsonb_array_elements(p_items) i
+  where i->'review' = 'true'::jsonb
+    and exists (select 1 from public.items x where x.id = i->>'id')
+  on conflict (user_id, item_id) do nothing;
+
+  delete from public.review_items r
+  where r.user_id = auth.uid()
+    and r.item_id not in (
+      select i->>'id' from jsonb_array_elements(p_items) i where i->'review' = 'true'::jsonb
     );
 
   -- An admin's first save has moved the old progress into the progress table
