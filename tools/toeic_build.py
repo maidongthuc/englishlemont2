@@ -10,14 +10,14 @@ W = json.load(open(words_file))
 STEP = 0.02
 PARTS = {1: "Photographs", 2: "Question & response", 3: "Conversations", 4: "Talks"}
 jobs, problems = [], []
-# Lines whose text differs from what the recording says: {sentence id: text as spoken}
-SPOKEN = {
-    "t1p4q92l2": "A celebrated modern artist, Bradley MacMillan was born and raised in this city.",  # printed without "Bradley"
-    "t1p4q95l5": "We are so excited to welcome Mr. Pulkit Bora to the library.",
-}
+# toeic_data/fixes.json (kept out of git with the rest of the transcripts):
+#   "spoken": {sentence id: text}, where the transcript differs from what the recording says
+#   "cut": {sentence id: [start, end]} in seconds, null keeps the automatic one
+#   "vi": {"t3p4q98:1" = set and turn: [2, 1] sentences to join, or the translations themselves}
+FIXES = json.load(open(os.path.join(os.path.dirname(out), "fixes.json")))
 
 clean = lambda s: re.sub(r"\{\d+(?:,\d+)*:|\}", "", s).strip()
-split = lambda s: re.split(r"(?<!\bMr\.)(?<!\bMs\.)(?<!\bDr\.)(?<!\bMrs\.)(?<=[.!?])\s+", clean(s))
+split = lambda s: re.split(r"(?<!\bMr\.)(?<!\bMs\.)(?<!\bDr\.)(?<!\bMrs\.)(?<=[.!?])\s+(?![a-z])", clean(s))  # "2:00 P.M. today" is one sentence
 fold = lambda s: "".join(c for c in unicodedata.normalize("NFD", s.lower()) if not unicodedata.combining(c))
 norm = lambda s: ["ok" if w == "okay" else w for w in re.findall(r"[a-z0-9]+", re.sub("['’]", "", fold(s)))]
 
@@ -27,10 +27,13 @@ def loudness(path):
     return [math.sqrt(sum(v * v for v in x[i:i + n:4]) / (n / 4)) for i in range(0, len(x) - n, n)]
 
 
-def silence(rms, a, b, floor, pick=None):
+def silence(rms, a, b, floor, pick=None, near=None):
     # Longest quiet stretch between a and b seconds; the quietest moment if there is none.
     # pick: 0 = the first real pause, -1 = the last one (Parts 1 and 2 say "A", "B", "C" between the sentences)
     i0, i1 = max(0, int(a / STEP)), min(len(rms), max(int(a / STEP) + 1, int(b / STEP)))
+    # A border inside a pause: take the whole pause
+    while i1 < len(rms) and rms[i1 - 1] < floor and rms[i1] < floor: i1 += 1
+    while i0 > 0 and rms[i0] < floor and rms[i0 - 1] < floor: i0 -= 1
     best, start, pauses = (0, 0), None, []
     for i in range(i0, i1 + 1):
         quiet = i < i1 and rms[i] < floor
@@ -40,6 +43,10 @@ def silence(rms, a, b, floor, pick=None):
             if i - start > best[1] - best[0]: best = (start, i)
             start = None
     if pick is not None and pauses: best = pauses[pick]
+    if near is not None and best[1] - best[0] < 5:  # spoken without a pause: cut at the quietest moment by the word's edge
+        i0, i1 = max(i0, int((near - .12) / STEP)), min(i1, int((near + .12) / STEP))
+        if i1 <= i0: return near, near
+        best = (0, 0)
     if best[1] - best[0] >= 2: return best[0] * STEP, best[1] * STEP
     q = min(range(i0, i1), key=lambda i: rms[i]) * STEP
     return q, q
@@ -51,7 +58,11 @@ def spans(path, pieces, letters):
     ordered = sorted(rms); floor = max(ordered[len(ordered) // 10] * 2.5, ordered[int(len(ordered) * .95)] * .03)
     marks = []
     # Whisper heard the recording in pieces, but the pieces' borders can cut a sentence: match the whole recording at once
-    words = sorted((w for a, b, _ in pieces for w in W[f"{base}|{a:.2f}|{b:.2f}"] if w[2] > w[1]), key=lambda w: w[1])
+    words = sorted((w for a, b, _ in pieces for w in W[f"{base}|{a:.2f}|{b:.2f}"]), key=lambda w: (w[1], w[2]))
+    # Pieces overlap a little: drop the second copy of a word heard twice, and stray words without a length
+    words = [w for i, w in enumerate(words) if not any(norm(w[0]) == norm(o[0]) and o[1] <= w[2] and w[1] <= o[2] and (o[2] - o[1], -j) > (w[2] - w[1], -i)
+             for j, o in enumerate(words[max(0, i - 3):i + 4], max(0, i - 3)) if j != i)]
+    words = [w for i, w in enumerate(words) if w[2] > w[1] or (i + 1 < len(words) and words[i + 1][1] - w[2] < .05)]
     if letters:  # the spoken labels "A.", "B." stand alone after a pause: they are not part of a sentence
         words = [w for i, w in enumerate(words) if not (re.fullmatch(r"\W*[A-D]\W*", w[0]) and "." in w[0] and (i == 0 or w[1] - words[i - 1][2] >= .3))]
     heard = [(k, w) for w in words for k in norm(w[0])]
@@ -69,14 +80,20 @@ def spans(path, pieces, letters):
             if not got: problems.append((base, s)); marks.append(None); continue
             if got[0] != idx[0] or got[-1] != idx[-1]: problems.append((base, "edge word not matched: " + s))
             f, l = m[got[0]], m[got[-1]]
-            # Whisper sometimes stretches a word over the silence before it
-            marks.append((max(f[1], f[2] - 1), f[2], max(l[1], l[2] - 1), l[2]))
+            # Whisper sometimes stretches a word over the silence before it (long numbers really are long)
+            begin = lambda w: w[1] if re.search(r"\d", w[0]) else max(w[1], w[2] - 1)
+            marks.append([begin(f), f[2], begin(l), l[2], got[-1] == idx[-1]])
     if None in marks: raise SystemExit(f"No timing: {problems}")
-    res = []
-    for i, (fs, fe, ls, le) in enumerate(marks):
+    res, last = [], 0
+    for i, (fs, fe, ls, le, whole) in enumerate(marks):
         prev = marks[i - 1] if i else None; nxt = marks[i + 1] if i + 1 < len(marks) else None
-        s0, s1 = silence(rms, max((prev[2] + prev[3]) / 2, fs - .5) if prev else fs - .5, (fs + fe) / 2, floor, -1 if letters or not i else None)
-        e0, e1 = silence(rms, (ls + le) / 2, min((nxt[0] + nxt[1]) / 2, le + .6) if nxt else min(dur, le + .6), floor, 0 if letters else None)
+        if not whole and nxt and not letters: ls, le = max(ls, nxt[0] - .7), max(le, nxt[0] - .1)  # its last word was not heard: it ends just before the next sentence
+        a = fs - .5 if not prev else max((prev[2] + prev[3]) / 2, fs - .5, last)
+        s0, s1 = silence(rms, a, max(a + STEP, (fs + fe) / 2), floor, -1 if letters or not i else None, prev and fs)
+        limit = (nxt[0] + nxt[1]) / 2 if nxt else dur
+        if s1 > (ls + le) / 2: ls = le = s1 + .15; limit = max(limit, s1 + .5)  # a short word that really comes later than Whisper said
+        e0, e1 = silence(rms, (ls + le) / 2, min(limit, le + .6), floor, 0 if letters else None, le if nxt else None)
+        last = e0
         res.append((max(0, s0, s1 - .15), min(dur, e1, e0 + .25)))
     return res
 
@@ -99,14 +116,21 @@ for p, title in PARTS.items():
             pieces = [(0, dur, [l[1] for l in lines])]
         else:
             T = x["times"]["turns"]; lines, pieces = [], []
-            for u, a, b in zip(x["turns"], T, T[1:] + [x["times"]["conv"][1]]):
+            for turn, (u, a, b) in enumerate(zip(x["turns"], T, T[1:] + [x["times"]["conv"][1]])):
                 en, vi = split(u["en"]), split(u["vi"])
+                fix = FIXES["vi"].get(f"{sid}:{turn}")
+                if len(en) == 1: vi = [" ".join(vi)]
+                elif fix and isinstance(fix[0], int): vi = [" ".join(vi[sum(fix[:i]):sum(fix[:i + 1])]) for i in range(len(fix))]
+                elif fix: vi = fix
                 if len(en) != len(vi): raise SystemExit(f"Translation does not line up: {sid} {en} {vi}")
                 lines += [(u["who"], e, v) for e, v in zip(en, vi)]
                 pieces.append((max(0, a - (1.5 if a == T[0] else .2)), min(dur, b + .2), en))
         for i, (who, en, vi) in enumerate(lines):
-            if f"{sid}l{i}" in SPOKEN: lines[i] = (who, SPOKEN[f"{sid}l{i}"], vi)
+            if f"{sid}l{i}" in FIXES["spoken"]: lines[i] = (who, FIXES["spoken"][f"{sid}l{i}"], vi)
         cuts = spans(src, pieces, p < 3)
+        for i, (a, b) in enumerate(cuts):
+            c = FIXES["cut"].get(f"{sid}l{i}", [None, None])
+            cuts[i] = (a if c[0] is None else c[0], b if c[1] is None else c[1])
         s = {"id": sid, "name": f"Question {first}" if p < 3 else f"Questions {first}–{first + len(x['questions']) - 1}",
              "context": x.get("context", ""), "audio": mp3(src, f"{sid}.mp3", cuts[0][0], cuts[-1][1]), "lines": []}
         if p == 1:

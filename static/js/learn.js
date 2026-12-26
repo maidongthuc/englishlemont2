@@ -57,14 +57,16 @@ const spellNumbers = (s) => s
 // Khoảng trắng cũng không bắt lỗi: "school work" = "schoolwork"
 // Cách viết Anh - Anh cũng đúng: favourite, metres, organise, cancelled
 const BRITISH = [[/\b(col|fav|hon|lab|neighb|hum|harb|flav|rum)our/g, "$1or"], [/\b(cent|theat|kilomet|centimet|millimet|met|lit)re(s?)\b/g, "$1er$2"],
-  [/\b(organ|final|real|recogn|apolog|special|custom|summar|modern|author|priorit|emphas|minim|maxim|util)is(e|es|ed|ing|ation|ations)\b/g, "$1iz$2"],
+  [/\b(organ|final|real|recogn|apolog|special|custom|summar|modern|author|priorit|emphas|minim|maxim|util)is(e|es|ed|er|ers|ing|ation|ations)\b/g, "$1iz$2"],
+  [/\btyre(s?)\b/g, "tire$1"], [/\btonne(s?)\b/g, "ton$1"],
   [/\b(cancel|travel|label|model)l(ed|ing|er|ers)\b/g, "$1$2"]];
 const american = (s) => BRITISH.reduce((t, [from, to]) => t.replace(from, to), s);
-// Dấu của chữ (café = cafe), "50%" = "50 percent", OK = okay, Mr. = mister, "BITE 50" = "BITE50" cũng không bắt lỗi
+// Dấu của chữ (café = cafe), "50%" = "50 percent", "4 pm" = "4:00 P.M.", OK = okay, Mr. = mister, "BITE 50" = "BITE50" cũng không bắt lỗi
 const fold = (s) => String(s).normalize("NFD").replace(/\p{M}/gu, "");
-const squash = (s) => american(spellNumbers(normalize(fold(s).replace(/%/g, " percent").replace(/\$([\d,]+)/g, "$1 dollars").replace(/([a-z])(\d)/gi, "$1 $2"))))
+const squash = (s) => american(spellNumbers(normalize(fold(s).replace(/%/g, " percent").replace(/&/g, " and ").replace(/(\d)([ap]\.?m\b)/gi, "$1 $2")
+  .replace(/\b(\d{1,2}):00\b/g, "$1").replace(/\b(\d{1,2})[:.](\d\d)\b/g, "$1 $2").replace(/\$([\d,]+)/g, "$1 dollars").replace(/([a-z])(\d)/gi, "$1 $2"))))
   .replace(/\ba (hundred|thousand|million)\b/g, "one $1")
-  .replace(/\bokay\b/g, "ok").replace(/\bmister\b/g, "mr").replace(/ /g, "");
+  .replace(/\bokay\b/g, "ok").replace(/\bmister\b/g, "mr").replace(/\bdoctor\b/g, "dr").replace(/\bsaint\b/g, "st").replace(/\bdollars\b/g, "dollar").replace(/ /g, "");
 const isCorrect = (ans, term) => squash(ans) === squash(term);
 
 function shuffle(arr) {
