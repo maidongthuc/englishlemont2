@@ -1,0 +1,72 @@
+<!-- ===== TOEIC LISTENING: choose a test and a part ===== -->
+<section id="view-toeic" hidden>
+  <button class="back" id="toeic-back">‹ Home</button>
+  <h1><span class="hl">TOEIC Listening</span></h1>
+  <p class="intro">Choose a test, then a part. You hear one sentence at a time and type it.</p>
+  <div class="test-tabs" id="toeic-tests" role="group" aria-label="Test"></div>
+  <p class="msg error" id="toeic-msg" role="status"></p>
+  <div class="part-grid" id="toeic-parts"></div>
+</section>
+
+<!-- ===== TOEIC LISTENING: the recordings of one part ===== -->
+<section id="view-toeic-part" hidden>
+  <button class="back" id="toeic-part-back">‹ TOEIC Listening</button>
+  <h1><span class="hl" id="toeic-part-title"></span></h1>
+  <p class="intro" id="toeic-part-intro"></p>
+  <div class="row progress-row toeic-part-actions">
+    <button type="button" class="btn" id="toeic-continue"></button>
+    <span id="toeic-part-progress"></span>
+    <button type="button" class="icon-btn" id="toeic-reset">Reset progress</button>
+  </div>
+  <div class="sheet"><div id="toeic-sets"></div></div>
+</section>
+
+<!-- ===== TOEIC LISTENING: dictation ===== -->
+<section id="view-toeic-practice" hidden>
+  <button class="back" id="toeic-practice-back"></button>
+  <h1 class="toeic-h1" id="toeic-title"></h1>
+  <p class="intro" id="toeic-context"></p>
+
+  <div class="sheet" id="toeic-card">
+    <img class="toeic-photo" id="toeic-photo" alt="Picture for this question" hidden>
+    <div id="toeic-work">
+      <div class="learn-top">
+        <span><span class="count" id="toeic-progress"></span> <span class="tag" id="toeic-again-tag" hidden>Try again</span></span>
+        <span class="count" id="toeic-who"></span>
+      </div>
+      <div class="row audio-row">
+        <button type="button" class="btn" id="toeic-play" title="Press Tab to replay">▶ Play (Tab)</button>
+        <button type="button" class="btn ghost" id="toeic-slow">Play slowly</button>
+        <button type="button" class="icon-btn" id="toeic-whole">Play whole recording</button>
+      </div>
+      <p class="prompt-label hint-head">
+        <span id="toeic-words"></span>
+        <span class="row">
+          <button type="button" class="icon-btn" id="toeic-letter">Hint a letter</button>
+          <button type="button" class="icon-btn" id="toeic-hint" aria-controls="toeic-mask"></button>
+        </span>
+      </p>
+      <div class="mask" id="toeic-mask" aria-live="polite"></div>
+      <form id="toeic-form" autocomplete="off">
+        <label for="toeic-input">What you hear (English)</label>
+        <input type="text" id="toeic-input" autocapitalize="off" autocorrect="off" spellcheck="false">
+        <div class="row">
+          <button type="submit" class="btn" id="toeic-check">Check</button>
+          <button type="button" class="btn ghost" id="toeic-show">Show answer</button>
+        </div>
+      </form>
+      <div class="feedback" id="toeic-feedback" role="status" hidden></div>
+      <p class="msg error" id="toeic-save-msg" role="status"></p>
+    </div>
+    <div id="toeic-done" hidden>
+      <p class="prompt" id="toeic-result"></p>
+      <ol class="toeic-lines" id="toeic-lines" aria-label="Sentences in this recording"></ol>
+      <div class="row">
+        <button type="button" class="btn" id="toeic-next-set">Next ›</button>
+        <button type="button" class="btn ghost" id="toeic-mistakes">Practise mistakes</button>
+        <button type="button" class="btn ghost" id="toeic-redo">Do it again</button>
+        <button type="button" class="icon-btn" id="toeic-whole-done">Play whole recording</button>
+      </div>
+    </div>
+  </div>
+</section>

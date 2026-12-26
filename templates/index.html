@@ -4,13 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light">
-<title>My English Notebooks</title>
+<title>LemonT English</title>
 <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
 <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='favicon-32.png') }}">
 <link rel="apple-touch-icon" href="{{ url_for('static', filename='apple-touch-icon.png') }}">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Fraunces:opsz,wght@9..144,600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{{ asset('css/app.css') }}">
+<link rel="stylesheet" href="{{ asset('css/toeic.css') }}">
 <link rel="stylesheet" href="{{ asset('css/landing.css') }}">
 <script>
   // Values from the server that the scripts below need
@@ -19,6 +20,8 @@
     supabaseKey: {{ supabase_key | tojson }},
     configProblem: {{ config_problem | tojson }},
     whisperAvailable: {{ whisper_available | tojson }},
+    preview: {{ preview | tojson }},
+    toeicTests: {{ toeic_tests | tojson }},
   };
 </script>
 <!-- Order matters: each script uses what the earlier ones define -->
@@ -31,6 +34,7 @@
 <script src="{{ asset('js/learn.js') }}" defer></script>
 <script src="{{ asset('js/review.js') }}" defer></script>
 <script src="{{ asset('js/speech.js') }}" defer></script>
+<script src="{{ asset('js/toeic.js') }}" defer></script>
 <script src="{{ asset('js/main.js') }}" defer></script>
 </head>
 <body>
@@ -39,6 +43,7 @@
 
   {% include 'partials/userbar.html' %}
   {% include 'partials/dashboard.html' %}
+  {% include 'partials/toeic.html' %}
   {% include 'partials/notebook.html' %}
   {% include 'partials/review.html' %}
   {% include 'partials/learn.html' %}

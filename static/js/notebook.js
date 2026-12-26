@@ -10,7 +10,7 @@ function openBook(id) {
   // Nút quay lại về đúng khu chứa sổ này
   currentArea = books.find(b => b.id === id)?.library ? "library" : "mine";
   $("back").textContent = currentArea === "library" ? "‹ Library" : "‹ My notebooks";
-  $("view-home").hidden = true; $("view-shelf").hidden = true; $("view-book").hidden = false;
+  showView("book");
   renderBook();
   window.scrollTo(0, 0);
 }

@@ -55,7 +55,16 @@ const spellNumbers = (s) => s
   })
   .replace(/\b(hundred|thousand|million|billion) and\b/g, "$1");
 // Khoảng trắng cũng không bắt lỗi: "school work" = "schoolwork"
-const squash = (s) => spellNumbers(normalize(s)).replace(/ /g, "");
+// Cách viết Anh - Anh cũng đúng: favourite, metres, organise, cancelled
+const BRITISH = [[/\b(col|fav|hon|lab|neighb|hum|harb|flav|rum)our/g, "$1or"], [/\b(cent|theat|kilomet|centimet|millimet|met|lit)re(s?)\b/g, "$1er$2"],
+  [/\b(organ|final|real|recogn|apolog|special|custom|summar|modern|author|priorit|emphas|minim|maxim|util)is(e|es|ed|ing|ation|ations)\b/g, "$1iz$2"],
+  [/\b(cancel|travel|label|model)l(ed|ing|er|ers)\b/g, "$1$2"]];
+const american = (s) => BRITISH.reduce((t, [from, to]) => t.replace(from, to), s);
+// Dấu của chữ (café = cafe), "50%" = "50 percent", OK = okay, Mr. = mister, "BITE 50" = "BITE50" cũng không bắt lỗi
+const fold = (s) => String(s).normalize("NFD").replace(/\p{M}/gu, "");
+const squash = (s) => american(spellNumbers(normalize(fold(s).replace(/%/g, " percent").replace(/\$([\d,]+)/g, "$1 dollars").replace(/([a-z])(\d)/gi, "$1 $2"))))
+  .replace(/\ba (hundred|thousand|million)\b/g, "one $1")
+  .replace(/\bokay\b/g, "ok").replace(/\bmister\b/g, "mr").replace(/ /g, "");
 const isCorrect = (ans, term) => squash(ans) === squash(term);
 
 function shuffle(arr) {
@@ -111,7 +120,7 @@ function startLearn(list, mode = learnMode) {
 
 // Gợi ý: mỗi chữ cái là *, gõ đúng từ đầu từ đến đâu thì hiện chữ đến đó
 const isLetter = (ch) => /[\p{L}\p{N}]/u.test(ch);
-const sameChar = (a, b) => a != null && a.toLowerCase() === b.toLowerCase();
+const sameChar = (a, b) => a != null && fold(a).toLowerCase() === fold(b).toLowerCase();
 
 // Ẩn/hiện gợi ý, nhớ lựa chọn trên trình duyệt này
 let hintOn = true;
@@ -139,9 +148,9 @@ applyHint();
 let hinted = new Set();
 
 // Trả về từng từ, mỗi chữ cái có: ch, key, shown (đã gõ đúng hoặc đã được gợi ý)
-function maskCells(showAll = false) {
-  const words = queue[qIndex].term.trim().split(/\s+/);
-  const typed = $("learn-input").value.trim().split(/\s+/).map(w => Array.from(w).filter(isLetter));
+function maskWords(term, value, hinted, showAll) {
+  const words = term.trim().split(/\s+/);
+  const typed = value.trim().split(/\s+/).map(w => Array.from(w).filter(isLetter));
   return words.map((w, wi) => {
     let li = 0, ok = true; // gặp chữ sai thì các chữ sau trong từ đó không hiện nữa
     return Array.from(w).map(ch => {
@@ -153,14 +162,17 @@ function maskCells(showAll = false) {
   });
 }
 
-function renderMask(showAll = false) {
-  const cells = maskCells(showAll);
-  $("learn-mask-count").textContent = `${cells.length} ${cells.length === 1 ? "word" : "words"}`;
-  $("learn-mask").innerHTML = cells.map(w => `<span class="w">${w.map(c =>
+const maskCells = (showAll = false) => maskWords(queue[qIndex].term, $("learn-input").value, hinted, showAll);
+const maskHtml = (cells, showAll) => cells.map(w => `<span class="w">${w.map(c =>
     !c.letter ? `<span class="sp">${esc(c.ch)}</span>`
     : !c.shown ? "*"
     : `<span class="${c.typed || showAll ? "hit" : "hinted"}">${esc(c.ch)}</span>`
   ).join("")}</span>`).join("");
+
+function renderMask(showAll = false) {
+  const cells = maskCells(showAll);
+  $("learn-mask-count").textContent = `${cells.length} ${cells.length === 1 ? "word" : "words"}`;
+  $("learn-mask").innerHTML = maskHtml(cells, showAll);
 }
 
 // Mở chữ cái tiếp theo chưa hiện (tính từ đầu câu)

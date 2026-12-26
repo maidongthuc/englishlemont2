@@ -6,6 +6,8 @@
 --   My notebooks:      each person's own notebooks; only they can see and change them.
 --   Progress:          each person has their own Learn / Listen / Speak progress, also on Library notebooks.
 --   Review:            each person's own list of sentences to practise again, from any notebook.
+--   TOEIC Listening:   everyone who is signed in can listen; each person has their own progress.
+--                      The recordings are uploaded with tools/toeic_upload.py.
 
 -- ===== Admins =====
 create table if not exists public.admins (
@@ -125,6 +127,32 @@ create policy "own review list" on public.review_items
 
 drop policy if exists "own progress" on public.progress;
 create policy "own progress" on public.progress
+  for all to authenticated
+  using (user_id = auth.uid())
+  with check (user_id = auth.uid());
+
+-- ===== TOEIC Listening =====
+-- Recordings, pictures and transcripts: a private bucket, readable only when signed in.
+-- Nobody can upload or change files from the page: only the upload tool, with the secret key.
+insert into storage.buckets (id, name, public) values ('toeic', 'toeic', false)
+on conflict (id) do update set public = false;
+
+drop policy if exists "signed in people can open toeic files" on storage.objects;
+create policy "signed in people can open toeic files" on storage.objects
+  for select to authenticated
+  using (bucket_id = 'toeic');
+
+create table if not exists public.toeic_progress (
+  user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  line_id text not null check (length(line_id) <= 40),   -- e.g. t1p3q32l0: test 1, part 3, question 32, first sentence
+  state text not null check (state in ('done', 'fixed', 'wrong')),
+  primary key (user_id, line_id)
+);
+alter table public.toeic_progress enable row level security;
+grant select, insert, update, delete on public.toeic_progress to authenticated;
+
+drop policy if exists "own toeic progress" on public.toeic_progress;
+create policy "own toeic progress" on public.toeic_progress
   for all to authenticated
   using (user_id = auth.uid())
   with check (user_id = auth.uid());

@@ -2,7 +2,7 @@
 (async () => {
   // Chưa đăng nhập: chỉ hiện trang giới thiệu (toàn màn hình)
   const session = sb ? (await sb.auth.getSession()).data.session : null;
-  if (!session) {
+  if (!session && !window.APP_CONFIG.preview) {
     document.body.classList.add("signed-out");
     $("view-login").hidden = false;
     if (!sb) {
@@ -11,11 +11,19 @@
     }
     return;
   }
-  showSignedIn(session.user);
+  if (session) {
+    showSignedIn(session.user);
+    toeicUser = session.user.id;
+    toeicOnline = true;
+  } else {
+    // Xem thử trên máy này, chưa nối database
+    $("user-name").textContent = "Preview on this computer";
+    $("signout").hidden = true; $("userbar").hidden = false;
+  }
   // Đăng xuất ở tab khác thì tab này cũng về trang đăng nhập
-  sb.auth.onAuthStateChange((event) => { if (event === "SIGNED_OUT") location.reload(); });
+  if (sb) sb.auth.onAuthStateChange((event) => { if (event === "SIGNED_OUT") location.reload(); });
 
-  await loadData();
+  await Promise.all([loadData(), findToeicTests()]);
   if (loadFailed) {
     showModal({ title: "Could not load your data", html: `${esc(loadError || "Your notebooks could not be loaded.")} Nothing will be saved. Reload the page to try again.`, okText: "OK", alert: true });
   }

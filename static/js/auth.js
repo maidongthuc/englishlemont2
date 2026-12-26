@@ -6,6 +6,7 @@ const CONFIG_PROBLEM = window.APP_CONFIG.configProblem;
 const sb = SUPABASE_URL && SUPABASE_KEY && window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
 
 async function accessToken() {
+  if (!sb) return "";
   const { data } = await sb.auth.getSession();
   return data.session?.access_token || "";
 }

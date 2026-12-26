@@ -1,13 +1,37 @@
-// Dashboard: choose the Library or My notebooks, then that area's shelf
+// Dashboard: home (TOEIC Listening or Vocabulary), then in Vocabulary the Library or My notebooks and that area's shelf
+/* ---------- Màn hình chính ---------- */
+const VIEWS = ["home", "vocab", "shelf", "book", "review", "learn", "toeic", "toeic-part", "toeic-practice"];
+function showView(name) {
+  for (const v of VIEWS) $(`view-${v}`).hidden = v !== name;
+  window.scrollTo(0, 0);
+}
+function showHome() {
+  currentArea = null;
+  document.title = "LemonT English";
+  $("vocab-count").textContent = areaCount(books);
+  renderToeicCount();
+  showView("home");
+}
+// Đang học dở thì dừng tiếng và ghi âm trước khi về màn hình chính
+$("go-home").addEventListener("click", () => {
+  clearTimeout(sayTimer);
+  if (synth) synth.cancel();
+  stopRecording(true);
+  stopToeic();
+  currentBook = null;
+  showHome();
+});
+$("go-vocab").addEventListener("click", () => showVocab());
+$("vocab-back").addEventListener("click", showHome);
+
 /* ---------- Chọn khu: Library hoặc My notebooks ---------- */
 let currentArea = null; // "library" | "mine" | null (đang ở màn hình chọn)
 
-function showHome() {
+function showVocab() {
   currentArea = null;
-  $("view-shelf").hidden = true; $("view-book").hidden = true; $("view-review").hidden = true; $("view-home").hidden = false;
+  showView("vocab");
   document.title = "My English Notebooks";
   renderShelf();
-  window.scrollTo(0, 0);
 }
 
 function openArea(area) {
@@ -15,14 +39,13 @@ function openArea(area) {
   $("area-library").hidden = area !== "library";
   $("area-mine").hidden = area !== "mine";
   $("book-msg").textContent = ""; $("lib-msg").textContent = "";
-  $("view-home").hidden = true; $("view-shelf").hidden = false;
+  showView("shelf");
   renderShelf();
-  window.scrollTo(0, 0);
 }
 
 $("go-library").addEventListener("click", () => openArea("library"));
 $("go-mine").addEventListener("click", () => openArea("mine"));
-$("shelf-back").addEventListener("click", showHome);
+$("shelf-back").addEventListener("click", showVocab);
 
 // "36 notebooks · 338 sentences"
 function areaCount(list) {

@@ -6,7 +6,7 @@ import threading
 import urllib.error
 import urllib.request
 
-from flask import Flask, jsonify, render_template, request, send_file, url_for
+from flask import Flask, abort, jsonify, render_template, request, send_file, send_from_directory, url_for
 from gtts import gTTS
 from gtts.tts import gTTSError
 
@@ -17,6 +17,19 @@ except ImportError:
     pass
 
 app = Flask(__name__)
+
+# Preview on this computer only: LOCAL_PREVIEW=1 python app.py
+# Opens the TOEIC lessons in toeic_data/ (made by tools/, never pushed) and, when no database is connected,
+# skips sign-in and shows the notebooks of data.json without saving changes. Never set this on Vercel.
+LOCAL_PREVIEW = os.environ.get("LOCAL_PREVIEW") == "1" and not os.environ.get("VERCEL")
+TOEIC_DIR = os.path.join(app.root_path, "toeic_data")
+
+
+def toeic_tests():
+    if not LOCAL_PREVIEW or not os.path.isdir(TOEIC_DIR):
+        return []
+    return [n for n in range(1, 11) if os.path.isfile(os.path.join(TOEIC_DIR, f"test{n}", "index.json"))]
+
 
 # Accents for English come from different Google domains (tld)
 ALLOWED_LANGS = {"en", "vi"}
@@ -115,6 +128,13 @@ class DataError(Exception):
 @app.route("/api/data", methods=["GET", "POST"])
 def api_data():
     problem = config_error()
+    if problem and LOCAL_PREVIEW:
+        if request.method == "POST":
+            return jsonify(error="This is a preview without a database: changes are not saved."), 503
+        with open(os.path.join(app.root_path, "data.json"), encoding="utf-8") as f:
+            data = json.load(f)
+        return jsonify(items=[{k: v for k, v in it.items() if k != "progress"} for it in data["items"]],
+                       books=[{**b, "library": True} for b in data["books"]], isAdmin=False)
     if problem:
         return jsonify(error=problem), 503
     auth = request.headers.get("Authorization", "")
@@ -133,6 +153,13 @@ def api_data():
         return jsonify(success=True)
     except DataError as e:
         return jsonify(error=str(e)), e.status
+
+
+@app.route("/toeic/<int:test>/<name>")
+def toeic_file(test, name):
+    if test not in toeic_tests():
+        abort(404)
+    return send_from_directory(os.path.join(TOEIC_DIR, f"test{test}"), name)
 
 
 @app.context_processor
@@ -157,6 +184,9 @@ def index():
         supabase_url=SUPABASE_URL,
         supabase_key="" if config_error() else SUPABASE_KEY,
         config_problem=config_error() or "",
+        # No database: the preview opens without sign-in
+        preview=LOCAL_PREVIEW and bool(config_error()),
+        toeic_tests=toeic_tests(),
     )
 
 
@@ -222,4 +252,5 @@ if __name__ == "__main__":
     # Listen on all network interfaces so other devices (phone, laptop) can open it.
     # Debug mode stays off here: its interactive debugger must not be reachable from the network.
     # Turn it on locally with: FLASK_DEBUG=1 python app.py
-    app.run(host="0.0.0.0", port=5000, debug=os.environ.get("FLASK_DEBUG") == "1")
+    # The preview has no sign-in, so only this computer can open it.
+    app.run(host="127.0.0.1" if LOCAL_PREVIEW else "0.0.0.0", port=5000, debug=os.environ.get("FLASK_DEBUG") == "1")

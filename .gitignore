@@ -2,3 +2,6 @@
 test_1.py
 __pycache__/
 .venv/
+
+# TOEIC audio and transcripts (ETS material): stays on this computer, never pushed
+toeic_data/

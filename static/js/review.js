@@ -18,7 +18,7 @@ async function toggleReview(it) {
 
 function openReview() {
   currentArea = null;
-  $("view-home").hidden = true; $("view-review").hidden = false;
+  showView("review");
   $("review-msg").textContent = "";
   document.title = "Review · My English Notebooks";
   renderReview();
@@ -73,4 +73,4 @@ $("review-listen").addEventListener("click", () => startReview("listen"));
 $("review-speak").addEventListener("click", () => startReview("speak"));
 
 $("go-review").addEventListener("click", openReview);
-$("review-back").addEventListener("click", showHome);
+$("review-back").addEventListener("click", showVocab);
