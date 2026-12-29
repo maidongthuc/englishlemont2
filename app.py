@@ -114,7 +114,8 @@ def load_data(token):
         data = {}
     items = data.get("items") if isinstance(data.get("items"), list) else []
     books = data.get("books") if isinstance(data.get("books"), list) else []
-    return {"items": items, "books": books, "isAdmin": data.get("isAdmin") is True}
+    return {"items": items, "books": books, "isAdmin": data.get("isAdmin") is True,
+            "words": data.get("words") is True}
 
 
 def save_data(data, token):
@@ -141,7 +142,7 @@ def api_data():
         with open(os.path.join(app.root_path, "data.json"), encoding="utf-8") as f:
             data = json.load(f)
         return jsonify(items=[{k: v for k, v in it.items() if k != "progress"} for it in data["items"]],
-                       books=[{**b, "library": True} for b in data["books"]], isAdmin=False)
+                       books=[{**b, "library": True} for b in data["books"]], isAdmin=False, words=True)
     if problem:
         return jsonify(error=problem), 503
     auth = request.headers.get("Authorization", "")

@@ -1,13 +1,29 @@
 // Inside a notebook: rename, delete, add / edit / delete sentences, reset progress
 /* ---------- Trong sổ tay ---------- */
-function openBook(id) {
+let currentKind = "sentence"; // tab đang mở: "word" | "sentence"
+
+// Chi tiết của một từ: tên trong it.word -> ô nhập trong form
+const WORD_FIELDS = { ipa: "f-ipa", pos: "f-pos" };
+
+// Để so trùng trong một sổ. Câu: bỏ qua hoa thường, dấu câu, khoảng trắng thừa; từ: chỉ bỏ qua hoa thường ("re-sign" khác "resign")
+const sameKey = (kind, term) => (kind === "sentence" && normalize(term)) || term.trim().toLowerCase();
+
+// Phiên âm và từ loại, hiện ngay sau từ
+function wordTag(it) {
+  const text = [it.word?.ipa, it.word?.pos].filter(Boolean).join(" · ");
+  return text ? ` <span class="word-tag">${esc(text)}</span>` : "";
+}
+// kind bỏ trống: mở Sentences, trừ khi sổ chỉ có từ
+function openBook(id, kind) {
   currentBook = id; openId = null; editingId = null;
-  setPath(bookPath(id));
+  setPath(bookPath(id, kind));
+  const kinds = new Set(items.filter(it => it.notebookId === id).map(kindOf));
+  currentKind = kind || (kinds.has("word") && !kinds.has("sentence") ? "word" : "sentence");
   $("csv-msg").textContent = "";
   stopRename();
   $("form").reset(); $("search").value = "";
   $("form-msg").textContent = "";
-  $("save-btn").textContent = "Save sentence"; $("cancel-btn").hidden = true;
+  $("save-btn").textContent = `Save ${currentKind}`; $("cancel-btn").hidden = true;
   // Nút quay lại về đúng khu chứa sổ này
   currentArea = books.find(b => b.id === id)?.library ? "library" : "mine";
   $("back").textContent = currentArea === "library" ? "‹ Library" : "‹ My notebooks";
@@ -22,6 +38,11 @@ function closeBook() {
   openArea(currentArea || "mine");
 }
 $("back").addEventListener("click", closeBook);
+$("tab-words").addEventListener("click", () => openBook(currentBook, "word"));
+$("tab-sentences").addEventListener("click", () => openBook(currentBook, "sentence"));
+
+// Database cũ chưa có cột từ vựng: lưu vào sẽ mất phiên âm, từ loại nên không cho lưu
+const WORDS_NOT_READY = "Words can't be saved yet: run the new supabase.sql in the Supabase SQL Editor, then reload this page.";
 
 // Đổi tên ngay tại vị trí tên sổ
 function startRename() {
@@ -66,10 +87,9 @@ $("rename-form").addEventListener("submit", async (e) => {
 $("delete-book").addEventListener("click", async () => {
   const b = books.find(x => x.id === currentBook); if (!canEdit(b)) return;
   const inBook = items.filter(it => it.notebookId === b.id);
-  const n = inBook.length;
   const ok = await showModal({
     title: "Delete this notebook?",
-    html: `<span class="quote">${esc(b.name)}</span><span class="warn">${n ? `The ${n} ${n === 1 ? "sentence" : "sentences"} inside will also be deleted. ` : ""}This can't be undone.</span>`,
+    html: `<span class="quote">${esc(b.name)}</span><span class="warn">${inBook.length ? `Everything inside (${countText(inBook)}) will also be deleted. ` : ""}This can't be undone.</span>`,
     okText: "Delete notebook",
   });
   if (!ok) return;
@@ -92,7 +112,7 @@ function showMsg(text, isError = false) {
 }
 function resetForm() {
   $("form").reset(); editingId = null;
-  $("save-btn").textContent = "Save sentence"; $("cancel-btn").hidden = true;
+  $("save-btn").textContent = `Save ${currentKind}`; $("cancel-btn").hidden = true;
 }
 
 $("form").addEventListener("submit", async (e) => {
@@ -100,24 +120,34 @@ $("form").addEventListener("submit", async (e) => {
   const term = $("f-sentence").value.trim();
   const meaning = $("f-meaning").value.trim();
   if (!canEdit(books.find(x => x.id === currentBook))) return;
-  if (!term || !meaning) { showMsg("Enter both a sentence and its meaning.", true); return; }
+  if (!term || !meaning) { showMsg(`Enter both a ${currentKind} and its meaning.`, true); return; }
+  let word = null;
+  if (currentKind === "word") {
+    if (!wordsReady) { showMsg(WORDS_NOT_READY, true); return; }
+    word = {};
+    for (const [key, id] of Object.entries(WORD_FIELDS)) if ($(id).value.trim()) word[key] = $(id).value.trim();
+  }
   let createdItem = null;
   let oldTerm = null;
   let oldMeaning = null;
+  let oldWord = null;
   if (editingId) {
     const it = items.find(x => x.id === editingId);
     if (!it) return;
     oldTerm = it.term;
     oldMeaning = it.meaning;
+    oldWord = it.word;
+    if (word) it.word = word;
     it.term = term; it.meaning = meaning;
-    openId = it.id; showMsg("Sentence updated.");
+    openId = it.id; showMsg(currentKind === "word" ? "Word updated." : "Sentence updated.");
   } else {
-    if (items.some(x => x.notebookId === currentBook && x.term.toLowerCase() === term.toLowerCase())) {
-      showMsg("This sentence is already in the notebook.", true); return;
+    if (items.some(x => x.notebookId === currentBook && kindOf(x) === currentKind && sameKey(currentKind, x.term) === sameKey(currentKind, term))) {
+      showMsg(`This ${currentKind} is already in the notebook.`, true); return;
     }
     createdItem = { id: uid(), term, meaning, notebookId: currentBook, createdAt: Date.now() };
+    if (word) createdItem.word = word;
     items.push(createdItem);
-    showMsg("Sentence saved.");
+    showMsg(currentKind === "word" ? "Word saved." : "Sentence saved.");
   }
   try {
     await persist();
@@ -128,11 +158,12 @@ $("form").addEventListener("submit", async (e) => {
       if (it) {
         it.term = oldTerm;
         it.meaning = oldMeaning;
+        if (oldWord) it.word = oldWord;
       }
     } else if (createdItem) {
       items = items.filter(x => x.id !== createdItem.id);
     }
-    showMsg(saveFail("the sentence"), true);
+    showMsg(saveFail(`the ${currentKind}`), true);
   }
 });
 $("cancel-btn").addEventListener("click", () => { resetForm(); showMsg(""); });
@@ -146,6 +177,26 @@ function badges(it) {
   return html ? `<span class="badges">${html}</span>` : "";
 }
 
+// Tab Words / Sentences và các chữ trong form theo tab đang mở
+function renderTabs(all) {
+  const word = currentKind === "word";
+  const n = all.filter(it => it.word).length;
+  $("tab-words").textContent = `Words (${n})`;
+  $("tab-sentences").textContent = `Sentences (${all.length - n})`;
+  $("tab-words").setAttribute("aria-pressed", word);
+  $("tab-sentences").setAttribute("aria-pressed", !word);
+  $("book-intro").textContent = `Tap a ${currentKind} to see its meaning and hear it read aloud.`;
+  $("f-sentence-label").textContent = word ? "English word" : "English sentence";
+  $("f-sentence").placeholder = word ? "gift" : "I have to complete my English assignment tonight.";
+  $("f-meaning").placeholder = word ? "quà" : "Tối nay tôi phải làm xong bài tập tiếng Anh.";
+  $("word-fields").hidden = !word;
+  $("csv-label").textContent = `Add many ${currentKind}s from a CSV file`;
+  $("csv-help-words").hidden = !word; $("csv-help-sentences").hidden = word;
+  $("csv-sample").href = word ? "/static/sample_words.csv" : "/static/sample.csv";
+  $("csv-sample").download = word ? "sample_words.csv" : "sample.csv";
+  $("search").placeholder = `Type a ${currentKind} or meaning`;
+}
+
 function renderBook() {
   const b = books.find(x => x.id === currentBook);
   if (!b) { closeBook(); return; }
@@ -157,11 +208,13 @@ function renderBook() {
   $("book-editor").hidden = !editable;
   if (!editable) stopRename();
 
-  const mine = items.filter(it => it.notebookId === b.id);
+  const all = items.filter(it => it.notebookId === b.id);
+  const mine = all.filter(it => kindOf(it) === currentKind);
+  renderTabs(all);
   const q = $("search").value.trim().toLowerCase();
   const shown = mine
     .filter(it => !q || it.term.toLowerCase().includes(q) || it.meaning.toLowerCase().includes(q));
-  $("count").textContent = mine.length ? `${mine.length} ${mine.length === 1 ? "sentence" : "sentences"}` : "";
+  $("count").textContent = mine.length ? countText(mine) : "";
   const doneIn = (m) => mine.filter(it => stateOf(it, m) === "done").length;
   const wrong = mine.filter(it => MODES.some(m => stateOf(it, m) === "wrong")).length;
   const st = bookStatus(mine);
@@ -171,10 +224,10 @@ function renderBook() {
   $("reset-progress").hidden = !mine.some(it => it.progress);
 
   if (!mine.length) {
-    $("list").innerHTML = `<p class="empty">${editable ? "This notebook is empty. Add your first sentence above." : "This notebook has no sentences yet."}</p>`;
+    $("list").innerHTML = `<p class="empty">${editable ? `No ${currentKind}s yet. Add your first ${currentKind} above.` : `This notebook has no ${currentKind}s yet.`}</p>`;
     return;
   }
-  if (!shown.length) { $("list").innerHTML = `<p class="empty">No sentences match. Try a different search.</p>`; return; }
+  if (!shown.length) { $("list").innerHTML = `<p class="empty">No ${currentKind}s match. Try a different search.</p>`; return; }
 
   $("list").innerHTML = `
     <ul class="items">
@@ -182,7 +235,7 @@ function renderBook() {
         const open = it.id === openId;
         return `
         <li class="item${open ? " open" : ""}" data-id="${it.id}">
-          <button class="sentence" aria-expanded="${open}"><span class="text">${esc(it.term)}</span>${badges(it)}</button>
+          <button class="sentence" aria-expanded="${open}"><span class="text">${esc(it.term)}${wordTag(it)}</span>${badges(it)}</button>
           <div class="detail" ${open ? "" : "hidden"}>
             <p class="meaning">${esc(it.meaning)}</p>
             <div class="row">
@@ -212,6 +265,8 @@ $("list").addEventListener("click", (e) => {
   if (act === "edit") {
     editingId = it.id;
     $("f-sentence").value = it.term; $("f-meaning").value = it.meaning;
+    if (it.word) for (const [key, id] of Object.entries(WORD_FIELDS)) $(id).value = it.word[key] || "";
+    $("word-fields").open = !!it.word;
     $("save-btn").textContent = "Save changes"; $("cancel-btn").hidden = false; showMsg("");
     $("form").scrollIntoView({ behavior: "smooth", block: "start" });
     $("f-sentence").focus({ preventScroll: true });
@@ -224,11 +279,11 @@ $("reset-progress").addEventListener("click", async () => {
   const b = books.find(x => x.id === currentBook); if (!b) return;
   const ok = await showModal({
     title: "Reset progress?",
-    html: `All sentences in this notebook will be marked as not done, for Learn, Listen and Speak.<span class="quote">${esc(b.name)}</span>`,
+    html: `All ${currentKind}s in this notebook will be marked as not done, for Learn, Listen and Speak.<span class="quote">${esc(b.name)}</span>`,
     okText: "Reset",
   });
   if (!ok) return;
-  const mine = items.filter(it => it.notebookId === currentBook);
+  const mine = bookItems();
   const saved = mine.map(it => it.progress);
   mine.forEach(it => delete it.progress);
   try { await persist(); }
@@ -242,7 +297,7 @@ $("reset-progress").addEventListener("click", async () => {
 // Xoá tiến độ Learn / Listen / Speak của một câu
 async function resetSentence(it) {
   const ok = await showModal({
-    title: "Reset this sentence?",
+    title: `Reset this ${kindOf(it)}?`,
     html: `It will be marked as not done for Learn, Listen and Speak.<span class="quote">${esc(it.term)}</span>`,
     okText: "Reset",
   });
@@ -259,7 +314,7 @@ async function resetSentence(it) {
 
 async function deleteSentence(it) {
   const ok = await showModal({
-    title: "Delete this sentence?",
+    title: `Delete this ${kindOf(it)}?`,
     html: `This will remove it from the notebook.<span class="quote">${esc(it.term)}</span>`,
     okText: "Delete",
   });
@@ -272,7 +327,7 @@ async function deleteSentence(it) {
     if (openId === it.id) openId = null;
   } catch {
     items = before;
-    await showModal({ title: "Could not delete", html: "The sentence could not be deleted. Try again.", okText: "OK", alert: true });
+    await showModal({ title: "Could not delete", html: `The ${kindOf(it)} could not be deleted. Try again.`, okText: "OK", alert: true });
   }
   renderBook();
 }

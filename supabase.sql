@@ -65,6 +65,9 @@ begin
   end if;
 end $$;
 alter table public.items add column if not exists legacy_progress jsonb;
+-- A single word (not a sentence) has its details here, e.g. {"ipa": "/ɡɪft/", "pos": "Danh từ"};
+-- {} is a word without details; null is a sentence
+alter table public.items add column if not exists word jsonb;
 
 -- ===== Progress (one row per person per sentence) =====
 create table if not exists public.progress (
@@ -158,6 +161,7 @@ create policy "own toeic progress" on public.toeic_progress
   with check (user_id = auth.uid());
 
 -- ===== What the app calls =====
+-- "words": true tells the page that this database can store words.
 -- {"isAdmin": bool, "books": [...], "items": [...]}: the Library, the person's own notebooks,
 -- their sentences, and this person's progress on each sentence
 drop function if exists public.load_app_data();
@@ -168,6 +172,7 @@ stable
 as $$
   select jsonb_build_object(
     'isAdmin', public.is_admin(),
+    'words', true,
     'books', coalesce((
       select jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
         'id', n.id, 'kind', n.kind, 'name', n.name, 'color', n.color, 'createdAt', n.created_at,
@@ -178,6 +183,7 @@ as $$
     'items', coalesce((
       select jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
         'id', i.id, 'notebookId', i.notebook_id, 'term', i.term, 'meaning', i.meaning,
+        'word', i.word,
         'progress', coalesce(p.progress, case when public.is_admin() then i.legacy_progress end),
         'review', case when r.item_id is not null then true end,
         'createdAt', i.created_at
@@ -223,14 +229,15 @@ begin
   where n.id not in (select b->>'id' from jsonb_array_elements(p_books) b where b->>'id' is not null)
     and ((n.is_library and admin) or (not n.is_library and n.owner_id = auth.uid()));
 
-  insert into public.items (id, notebook_id, term, meaning, created_at, position)
+  insert into public.items (id, notebook_id, term, meaning, word, created_at, position)
   select i->>'id', i->>'notebookId', coalesce(i->>'term', ''), coalesce(i->>'meaning', ''),
+         case when jsonb_typeof(i->'word') = 'object' then i->'word' end,
          (i->>'createdAt')::bigint, ord
   from jsonb_array_elements(p_items) with ordinality as t(i, ord)
   join public.notebooks n on n.id = i->>'notebookId'
   where (n.is_library and admin) or (not n.is_library and n.owner_id = auth.uid())
   on conflict (id) do update set
-    notebook_id = excluded.notebook_id, term = excluded.term, meaning = excluded.meaning,
+    notebook_id = excluded.notebook_id, term = excluded.term, meaning = excluded.meaning, word = excluded.word,
     created_at = excluded.created_at, position = excluded.position;
 
   insert into public.progress (user_id, item_id, progress)

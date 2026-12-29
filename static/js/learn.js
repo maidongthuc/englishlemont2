@@ -4,6 +4,7 @@ let sayTimer = null;
 let learnSource = "book"; // "book": câu của sổ đang mở; "review": danh sách ôn tập
 let learnMode = "meaning"; // "meaning": xem nghĩa rồi gõ câu; "listen": nghe rồi gõ câu; "speak": đọc to câu tiếng Anh
 let queue = [], qIndex = 0, total = 0, done = 0, score = 0, mistakes = [], answered = false;
+let learnNoun = "sentences"; // "words" | "sentences" | "items": dùng trong câu kết quả
 
 function shuffle(arr) {
   const a = [...arr];
@@ -28,25 +29,30 @@ $("learn-random").addEventListener("change", (e) => {
 });
 
 // Địa chỉ của sổ hoặc danh sách ôn tập đang học
-const learnHome = () => learnSource === "review" ? "/vocabulary/review" : bookPath(currentBook);
+const learnHome = () => learnSource === "review" ? "/vocabulary/review" : bookPath(currentBook, currentKind);
+// Các mục của sổ đang mở, đúng tab đang chọn (từ hoặc câu)
+const bookItems = () => items.filter(it => it.notebookId === currentBook && kindOf(it) === currentKind);
 
 function startLearn(list, mode = learnMode) {
   const fromReview = learnSource === "review";
   const b = fromReview ? { name: "Review", color: "#a8dcc1" } : books.find(x => x.id === currentBook);
   if (!b) return;
-  if (!list.length) { alert(fromReview ? "Your review list is empty." : "This notebook has no sentences to learn yet."); return; }
+  if (!list.length) { alert(fromReview ? "Your review list is empty." : `This notebook has no ${currentKind}s to learn yet.`); return; }
   $("learn-back").textContent = fromReview ? "‹ Back to Review" : "‹ Back to notebook";
   learnMode = mode;
   const listen = mode === "listen", speaking = mode === "speak";
-  $("learn-intro").textContent = listen ? "Listen to the sentence, then type what you hear."
-    : speaking ? "Read the English sentence out loud."
-    : "Read the meaning, then type the English sentence.";
+  // Danh sách ôn tập có thể có cả từ lẫn câu
+  const kinds = new Set(list.map(kindOf));
+  const noun = kinds.size > 1 ? "word or sentence" : [...kinds][0];
+  learnNoun = kinds.size > 1 ? "items" : `${noun}s`;
+  $("learn-intro").textContent = listen ? `Listen to the ${noun}, then type what you hear.`
+    : speaking ? `Read the English ${noun} out loud.`
+    : `Read the meaning, then type the English ${noun}.`;
   $("learn-input").readOnly = speaking;
   $("learn-input-label").textContent = speaking ? "What you said" : "Your answer (English)";
   $("learn-check").hidden = speaking;
   $("learn-record").hidden = !speaking;
   $("speak-box").hidden = !speaking;
-  $("learn-label").textContent = listen ? "Listen" : speaking ? "Say this sentence" : "Meaning";
   $("learn-skip").textContent = speaking ? "Skip" : "Show answer";
   applyHint();
   $("learn-prompt").hidden = listen;
@@ -78,13 +84,23 @@ $("learn-hint-toggle").addEventListener("click", () => {
 });
 applyHint();
 
+// Dòng phụ dưới câu hỏi của từ vựng. Learn: từ loại; Speak: phiên âm và từ loại
+function showWordClue(it) {
+  const w = it.word || {};
+  const clue = learnMode === "speak" ? [w.ipa, w.pos] : learnMode === "meaning" ? [w.pos] : [];
+  $("learn-clue").textContent = clue.filter(Boolean).join(" · ");
+  $("learn-clue").hidden = !$("learn-clue").textContent;
+}
+
 // Các chữ được mở bằng nút "Hint a letter" của câu đang làm, dạng "từ:chữ"
 let hinted = new Set();
 
 const maskCells = (showAll = false) => maskWords(queue[qIndex].term, $("learn-input").value, hinted, showAll);
 function renderMask(showAll = false) {
   const cells = maskCells(showAll);
-  $("learn-mask-count").textContent = `${cells.length} ${cells.length === 1 ? "word" : "words"}`;
+  // Từ đơn thì đếm số chữ cái, câu thì đếm số từ
+  $("learn-mask-count").textContent = queue[qIndex].word && cells.length === 1
+    ? plural(cells[0].filter(c => c.letter).length, "letter") : plural(cells.length, "word");
   $("learn-mask").innerHTML = maskHtml(cells, showAll);
 }
 
@@ -111,14 +127,16 @@ function showQuestion() {
   hinted = new Set();
   updateStatus();
   $("learn-again-tag").hidden = !mistakes.includes(it);
+  $("learn-label").textContent = learnMode === "listen" ? "Listen" : learnMode === "speak" ? `Say this ${kindOf(it)}` : "Meaning";
   $("learn-prompt").textContent = learnMode === "speak" ? it.term : it.meaning;
+  showWordClue(it);
   $("learn-input").value = ""; $("learn-input").disabled = false;
   $("learn-check").hidden = learnMode === "speak"; $("learn-skip").hidden = false; $("learn-next").hidden = true;
   $("learn-record").hidden = learnMode !== "speak";
   $("learn-mark-ok").hidden = learnMode !== "speak";
   $("learn-feedback").hidden = true;
   stopRecording(true);
-  setSpeakMsg(learnMode === "speak" ? "Press Enter or tap “Record” and say the sentence." : "");
+  setSpeakMsg(learnMode === "speak" ? `Press Enter or tap “Record” and say the ${kindOf(it)}.` : "");
   setRecordButton();
   renderMask();
   $("learn-input").focus();
@@ -151,10 +169,10 @@ function reveal(correct) {
   const fb = $("learn-feedback");
   fb.className = "feedback " + (correct ? "ok" : "bad");
   // Nghĩa tiếng Việt luôn nằm ngay dưới câu đúng
-  const answer = `<div class="answer">${esc(it.term)}</div><div class="answer-meaning">${esc(it.meaning)}</div>`;
+  const answer = `<div class="answer">${esc(it.term)}${wordTag(it)}</div><div class="answer-meaning">${esc(it.meaning)}</div>`;
   fb.innerHTML = correct
     ? `<div>✓ Correct!</div>${answer}`
-    : `<div>✗ The answer is:</div>${answer}<div class="hint">This sentence will come back later until you get it right.</div>`;
+    : `<div>✗ The answer is:</div>${answer}<div class="hint">This ${kindOf(it)} will come back later until you get it right.</div>`;
   if (learnMode === "speak" && !correct && $("learn-input").value) fb.insertAdjacentHTML("beforeend", `<div class="hint">You said: ${esc($("learn-input").value)}</div>`);
   const reviewLabel = () => it.review ? "✓ In review" : "+ Add to review";
   fb.insertAdjacentHTML("beforeend", `<div class="row"><button type="button" class="icon-btn" id="learn-listen">Listen</button>`
@@ -191,8 +209,8 @@ function nextQuestion() {
   if (qIndex < queue.length) { showQuestion(); return; }
   $("learn-card").hidden = true; $("learn-done").hidden = false;
   $("learn-result").textContent = mistakes.length
-    ? `Done! You learned all ${total} sentences. ${score} of ${total} were right on the first try.`
-    : `Perfect! All ${total} sentences were right on the first try.`;
+    ? `Done! You learned all ${total} ${learnNoun}. ${score} of ${total} were right on the first try.`
+    : `Perfect! All ${total} ${learnNoun} were right on the first try.`;
   $("learn-retry").hidden = !mistakes.length;
 }
 $("learn-next").addEventListener("click", nextQuestion);
@@ -200,12 +218,12 @@ $("learn-next").addEventListener("click", nextQuestion);
 // Chỉ làm các câu chưa làm hoặc làm sai; xong hết thì hỏi có muốn làm lại tất cả không
 async function startPending(mode) {
   learnSource = "book";
-  const mine = items.filter(it => it.notebookId === currentBook);
+  const mine = bookItems();
   const pending = mine.filter(it => isPending(it, mode));
   if (mine.length && !pending.length) {
     const ok = await showModal({
       title: "All done!",
-      html: `You have finished all ${mine.length} sentences in ${MODE_NAMES[mode]}. Practice them all again?`,
+      html: `You have finished all ${mine.length} ${currentKind}s in ${MODE_NAMES[mode]}. Practice them all again?`,
       okText: "Practice all",
       danger: false,
     });
@@ -229,7 +247,7 @@ document.addEventListener("keydown", (e) => {
   speak(queue[qIndex].term);
 });
 $("learn-again").addEventListener("click", () => startLearn(
-  learnSource === "review" ? reviewItems() : items.filter(it => it.notebookId === currentBook)));
+  learnSource === "review" ? reviewItems() : bookItems()));
 $("learn-retry").addEventListener("click", () => startLearn(mistakes));
 function stopSounds() {
   clearTimeout(sayTimer);

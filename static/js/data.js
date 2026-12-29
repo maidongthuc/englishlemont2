@@ -6,6 +6,7 @@ function normalizeData(data) {
   items = nextItems;
   books = nextBooks;
   isAdmin = data?.isAdmin === true;
+  wordsReady = data?.words === true;
 }
 
 async function loadData() {
@@ -54,9 +55,8 @@ function showLoadError() {
   showModal({ title: "Could not load your data", html: `${esc(loadError || "Your notebooks could not be loaded.")} Nothing will be saved. Reload the page to try again.`, okText: "OK", alert: true });
 }
 
-// "36 notebooks · 338 sentences"
+// "36 notebooks · 22 words · 338 sentences"
 function areaCount(list) {
   const ids = new Set(list.map(b => b.id));
-  const n = items.filter(it => ids.has(it.notebookId)).length;
-  return `${list.length} ${list.length === 1 ? "notebook" : "notebooks"} · ${n} ${n === 1 ? "sentence" : "sentences"}`;
+  return `${plural(list.length, "notebook")} · ${countText(items.filter(it => ids.has(it.notebookId)))}`;
 }

@@ -205,6 +205,17 @@ a.choice:not([href]) { opacity: .6; pointer-events: none; }
 .detail { padding: 0 2px 14px; }
 .meaning { font-size: 1.05rem; margin: 0 0 10px; padding-left: 10px; border-left: 4px solid var(--highlight); }
 
+/* ---------- Words | Sentences ---------- */
+.tabs { display: inline-flex; margin: 0 0 16px; border: 2px solid var(--ink); border-radius: 999px; overflow: hidden; background: var(--paper); }
+.tab { font: inherit; font-weight: 700; color: var(--ink); background: none; border: 0; padding: 6px 20px; cursor: pointer; }
+.tab + .tab { border-left: 2px solid var(--ink); }
+.tab[aria-pressed="true"] { background: var(--highlight); }
+.tab:focus-visible { outline-offset: -4px; border-radius: 999px; }
+.word-tag { font-size: .9rem; font-weight: 400; color: var(--muted); }
+.word-fields { margin-bottom: 14px; }
+.word-fields summary { cursor: pointer; color: var(--muted); font-size: .95rem; margin-bottom: 10px; }
+.clue { margin: -12px 0 18px; color: var(--muted); }
+
 /* ---------- Learn mode ---------- */
 .learn-top { display: flex; justify-content: space-between; margin-bottom: 12px; }
 .prompt-label { font-size: .9rem; color: var(--muted); margin: 0; }

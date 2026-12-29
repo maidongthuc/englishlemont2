@@ -2,14 +2,15 @@
 /* ---------- Chọn khu: Library hoặc My notebooks ---------- */
 let currentArea = null; // "library" | "mine" | null (đang ở màn hình chọn)
 
-const bookPath = (id) => `/vocabulary/book/${encodeURIComponent(id)}`;
-// /vocabulary, /vocabulary/library, /vocabulary/mine, /vocabulary/review hoặc /vocabulary/book/<id>
+// kind: "word" | "sentence"; bỏ trống thì mở tab nào có nội dung
+const bookPath = (id, kind) => `/vocabulary/book/${encodeURIComponent(id)}${kind ? `/${kind}s` : ""}`;
+// /vocabulary, /vocabulary/library, /vocabulary/mine, /vocabulary/review hoặc /vocabulary/book/<id>[/words | /sentences]
 function route() {
   stopSounds();
-  const [where, id] = pathParts();
+  const [where, id, tab] = pathParts();
   if (where === "library" || where === "mine") openArea(where);
   else if (where === "review") openReview();
-  else if (where === "book" && books.some(b => b.id === id)) openBook(id);
+  else if (where === "book" && books.some(b => b.id === id)) openBook(id, { words: "word", sentences: "sentence" }[tab]);
   else showVocab();
 }
 async function startPage() {
@@ -52,8 +53,7 @@ function renderShelf() {
     : "Lessons prepared for everyone. Your progress is your own.";
   $("library-count").textContent = areaCount(books.filter(b => b.library));
   $("mine-count").textContent = areaCount(books.filter(b => !b.library));
-  const r = items.filter(it => it.review).length;
-  $("review-count").textContent = `${r} ${r === 1 ? "sentence" : "sentences"}`;
+  $("review-count").textContent = countText(items.filter(it => it.review));
   fillShelf($("shelf-library"), books.filter(b => b.library),
     isAdmin ? "The Library is empty. Add the first notebook above." : "The Library is empty for now.");
   fillShelf($("shelf"), books.filter(b => !b.library),
@@ -67,13 +67,13 @@ function fillShelf(shelf, list, emptyText) {
   }
   const sorted = [...list].sort((a, b) => a.name.localeCompare(b.name, "vi", { sensitivity: "base", numeric: true }));
   shelf.innerHTML = sorted.map(b => {
-    const mine = items.filter(it => it.notebookId === b.id), n = mine.length;
+    const mine = items.filter(it => it.notebookId === b.id);
     const st = bookStatus(mine);
     return `
       <button class="book" data-id="${b.id}" style="background:${esc(b.color)}" aria-label="Open notebook ${esc(b.name)}">
         <span class="label">
           <span class="label-title">${esc(b.name)}</span>
-          <span class="label-count" style="display:block">${n} ${n === 1 ? "sentence" : "sentences"}</span>
+          <span class="label-count" style="display:block">${countText(mine)}</span>
           <span class="status ${st.cls}">${st.text}</span>
         </span>
       </button>`;

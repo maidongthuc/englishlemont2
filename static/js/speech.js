@@ -57,7 +57,7 @@ function startBrowserRecognition() {
   }
   recState = "recording";
   setRecordButton();
-  setSpeakMsg("Listening… say the sentence.");
+  setSpeakMsg(`Listening… say the ${kindOf(it)}.`);
   recTimer = setTimeout(() => stopRecording(), MAX_RECORD_MS);
 }
 
@@ -96,7 +96,7 @@ async function startRecording() {
   rec.start();
   recState = "recording";
   setRecordButton();
-  setSpeakMsg("Recording… say the sentence, then press Enter.");
+  setSpeakMsg(`Recording… say the ${kindOf(it)}, then press Enter.`);
   recTimer = setTimeout(() => stopRecording(), MAX_RECORD_MS);
 }
 

@@ -1,4 +1,4 @@
-// Review: each person's own list of sentences to practise again, from any notebook
+// Review: each person's own list of words and sentences to practise again, from any notebook
 /* ---------- Ôn tập ---------- */
 const reviewItems = () => items.filter(it => it.review);
 
@@ -29,10 +29,10 @@ function openReview() {
 function renderReview() {
   const list = reviewItems();
   const n = list.length;
-  $("review-total").textContent = n ? `${n} ${n === 1 ? "sentence" : "sentences"}` : "";
+  $("review-total").textContent = n ? countText(list) : "";
   for (const id of ["review-learn", "review-listen", "review-speak"]) $(id).disabled = !n;
   if (!n) {
-    $("review-list").innerHTML = `<p class="empty">Nothing to review yet. Open a notebook, tap a sentence and choose “Add to review”.</p>`;
+    $("review-list").innerHTML = `<p class="empty">Nothing to review yet. Open a notebook, tap a word or sentence and choose “Add to review”.</p>`;
     return;
   }
   const bookName = (it) => books.find(b => b.id === it.notebookId)?.name || "";
@@ -41,7 +41,7 @@ function renderReview() {
       ${list.map(it => `
         <li class="review-item" data-id="${it.id}">
           <div class="review-text">
-            <span class="review-term">${esc(it.term)}</span>
+            <span class="review-term">${esc(it.term)}${wordTag(it)}</span>
             <span class="review-meaning">${esc(it.meaning)}</span>
             <span class="review-from">${esc(bookName(it))}</span>
           </div>

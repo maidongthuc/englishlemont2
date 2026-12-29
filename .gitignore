@@ -5,3 +5,7 @@ __pycache__/
 
 # TOEIC audio and transcripts (ETS material): stays on this computer, never pushed
 toeic_data/
+
+test/
+
+info_git.txt
