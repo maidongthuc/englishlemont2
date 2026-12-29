@@ -86,7 +86,11 @@ input::placeholder { color: #708277; }
 .drawer > summary:hover { background: var(--leaf-soft); }
 .drawer[open] > summary { border-radius: 20px 20px 0 0; }
 .drawer > :not(summary) { margin-left: 24px; margin-right: 24px; }
-.drawer > form { padding: 14px 0 20px; }
+.drawer > form { padding: 10px 0 16px; }
+.drawer[open] { padding-bottom: 24px; }
+.drawer > .import { padding-bottom: 0; }
+.drawer > .import-help:last-child { margin-bottom: 0; }
+.drawer .msg:empty { min-height: 0; margin: 0; }
 
 /* ---------- Popup ---------- */
 .modal { width: min(440px, calc(100% - 32px)); padding: 26px; border: 0; border-radius: 20px; background: var(--paper); color: var(--ink); box-shadow: 0 30px 80px -20px rgba(17,64,42,.5); }
@@ -146,6 +150,7 @@ a.choice:not([href]) { opacity: .6; pointer-events: none; }
 .new-book { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; }
 .new-book > div { flex: 1 1 240px; }
 .new-book input[type="text"] { margin-bottom: 0; }
+.new-book .btn { min-height: 50px; }
 @media (max-width: 560px) { .levels { grid-template-columns: 1fr 1fr; gap: 12px; } .level { min-height: 160px; padding: 16px; gap: 14px 6px; } .level-name { font-size: 2.8rem; } .level-name.mid { font-size: 1.6rem; } .level-name.long { font-size: 1.1rem; } .level .slice { width: 48px; height: 48px; } .level-text span { font-size: .88rem; } .shelf { grid-template-columns: 1fr; gap: 12px; } }
 
 .status, .badge, .tag { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: .78rem; font-weight: 600; white-space: nowrap; }
@@ -230,5 +235,5 @@ a.choice:not([href]) { opacity: .6; pointer-events: none; }
 .switch input:checked + .track { background: var(--leaf); }
 .switch input:checked + .track::after { transform: translateX(18px); }
 .switch input:focus-visible + .track { outline: 3px solid #3b7ddd; outline-offset: 2px; }
-@media (max-width: 560px) { .sheet { padding: 18px 16px; } .drawer { padding: 0; } .drawer > summary { padding: 14px 16px; } .drawer > :not(summary) { margin-left: 16px; margin-right: 16px; } .learn-btn { padding: 10px 14px; } }
+@media (max-width: 560px) { .sheet { padding: 18px 16px; } .drawer { padding: 0; } .drawer[open] { padding-bottom: 18px; } .drawer > summary { padding: 14px 16px; } .drawer > :not(summary) { margin-left: 16px; margin-right: 16px; } .learn-btn { padding: 10px 14px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
