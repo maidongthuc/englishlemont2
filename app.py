@@ -6,7 +6,7 @@ import threading
 import urllib.error
 import urllib.request
 
-from flask import Flask, abort, jsonify, render_template, request, send_file, send_from_directory, url_for
+from flask import Flask, abort, jsonify, redirect, render_template, request, send_file, send_from_directory, url_for
 from gtts import gTTS
 from gtts.tts import gTTSError
 
@@ -193,17 +193,24 @@ def static_assets():
 PAGES = {
     "home": ("LemonT English", ["home"], ["data", "toeic-files", "home"]),
     "toeic": ("TOEIC Listening · LemonT English", ["toeic"], ["text", "toeic-files", "toeic"]),
-    "ets2027": ("ETS 2027 · LemonT English", ["exam"], ["toeic-files", "exam"]),
+    "tests": ("Practice tests · LemonT English", ["exam"], ["toeic-files", "exam"]),
     "vocabulary": ("My English Notebooks", ["dashboard", "notebook", "review", "learn"],
                    ["data", "text", "dashboard", "notebook", "csv", "learn", "review", "speech"]),
 }
 
 
+# The address of the practice tests before ETS books of other years were added
+@app.route("/ets2027")
+@app.route("/ets2027/<path:screen>")
+def old_tests_page(screen=None):
+    return redirect(f"/tests/2027/{screen}" if screen else "/tests")
+
+
 @app.route("/", defaults={"page": "home"})
-@app.route("/<any(toeic, ets2027, vocabulary):page>")
-@app.route("/<any(toeic, ets2027, vocabulary):page>/<path:screen>")
+@app.route("/<any(toeic, tests, vocabulary):page>")
+@app.route("/<any(toeic, tests, vocabulary):page>/<path:screen>")
 def show_page(page, screen=None):
-    # screen, e.g. 1/part-3, is read by the page's own route() in the browser
+    # screen, e.g. 2027/1/part-3, is read by the page's own route() in the browser
     title, partials, scripts = PAGES[page]
     return render_template(
         "page.html",

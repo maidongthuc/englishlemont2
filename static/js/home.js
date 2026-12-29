@@ -1,4 +1,4 @@
-// Home page: links to TOEIC Listening, ETS 2027 and Vocabulary
+// Home page: links to Vocabulary, TOEIC Listening and Practice tests
 function setCard(id, tests) {
   $(`${id}-count`).textContent = tests.length ? `${plural(tests.length, "test")} ready` : "Coming soon";
   if (!tests.length) $(`go-${id}`).removeAttribute("href"); // chưa có đề thì không bấm được

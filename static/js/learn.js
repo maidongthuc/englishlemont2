@@ -35,7 +35,7 @@ const bookItems = () => items.filter(it => it.notebookId === currentBook && kind
 
 function startLearn(list, mode = learnMode) {
   const fromReview = learnSource === "review";
-  const b = fromReview ? { name: "Review", color: "#a8dcc1" } : books.find(x => x.id === currentBook);
+  const b = fromReview ? { name: "Review" } : books.find(x => x.id === currentBook);
   if (!b) return;
   if (!list.length) { alert(fromReview ? "Your review list is empty." : `This notebook has no ${currentKind}s to learn yet.`); return; }
   $("learn-back").textContent = fromReview ? "‹ Back to Review" : "‹ Back to notebook";
@@ -58,7 +58,7 @@ function startLearn(list, mode = learnMode) {
   $("learn-prompt").hidden = listen;
   $("learn-audio").hidden = !listen;
   queue = arrange(list); qIndex = 0; total = list.length; done = 0; score = 0; mistakes = [];
-  $("learn-title").innerHTML = `<span class="hl" style="background:linear-gradient(transparent 55%, ${esc(b.color)} 55%)">${MODE_NAMES[mode]}: ${esc(b.name)}</span>`;
+  $("learn-title").textContent = `${MODE_NAMES[mode]}: ${fromReview ? b.name : bookTitle(b)}`;
   $("view-book").hidden = true; $("view-review").hidden = true; $("view-learn").hidden = false;
   setPath(`${learnHome()}/learn`);
   $("learn-card").hidden = false; $("learn-done").hidden = true;
@@ -117,6 +117,7 @@ $("learn-input").addEventListener("input", () => { if (!answered) renderMask(); 
 
 function updateStatus() {
   $("learn-progress").textContent = `Learned ${done} / ${total}`;
+  $("learn-bar").style.width = `${100 * done / total}%`;
   $("learn-score").textContent = `First try: ${score}`;
 }
 

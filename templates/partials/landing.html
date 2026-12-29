@@ -4,9 +4,9 @@
 <!-- ===== LANDING (before sign-in) ===== -->
 <div class="landing" id="view-login" hidden>
   <header class="landing-nav">
-    <a class="brand" href="#top" aria-label="English Lemon">
+    <a class="brand" href="#top" aria-label="LemonT English">
       <img src="{{ url_for('static', filename='favicon.svg') }}" alt="" width="36" height="36">
-      <span>English Lemon</span>
+      <span>LemonT English</span>
     </a>
     <button type="button" class="btn google-btn nav-signin js-google-signin" id="google-signin">
       {{ google_icon(18) }}
@@ -16,8 +16,7 @@
 
   <section class="hero" id="top">
     <div class="hero-text">
-      <p class="eyebrow">Learn English, one sentence at a time</p>
-      <h1 class="hero-title">Read it. Hear it.<br><span class="hl">Say it.</span></h1>
+      <h1 class="hero-title">Read it. Hear it.<br>Say it.</h1>
       <p class="hero-lead">Practise real English sentences in three ways: type them from the meaning, write what you hear,
         and say them out loud. Start with the ready-made Library or build your own notebooks.</p>
       <div class="hero-actions">
@@ -31,24 +30,25 @@
     </div>
 
     <div class="hero-art" aria-hidden="true">
-      <div class="book demo-book" style="background:#9cc9f5">
-        <span class="label">
-          <span class="label-title">a1 - lesson 1</span>
-          <span class="label-count" style="display:block">22 sentences</span>
-          <span class="status doing">In progress</span>
-        </span>
-      </div>
+      <svg class="hero-slice" viewBox="0 0 200 200">
+        <circle cx="100" cy="100" r="96" fill="#ffd84d"/><circle cx="100" cy="100" r="84" fill="#fffbe6"/>
+        <g fill="#ffe27a" stroke="#ffe27a" stroke-width="9" stroke-linejoin="round">
+          {%- for i in range(8) %}
+          <path d="M100 82 L79 34 A69 69 0 0 1 121 34 Z" transform="rotate({{ i * 45 }} 100 100)"/>
+          {%- endfor %}
+        </g>
+      </svg>
       <div class="sheet demo-card">
         <p class="prompt-label">Meaning</p>
         <p class="demo-prompt">Tôi có hai con mèo.</p>
-        <p class="demo-mask">I h••• t•• c•••.</p>
+        <p class="demo-mask">I h*** t** c***.</p>
         <p class="demo-answer">I have two cats. <span class="badge done">Correct ✓</span></p>
       </div>
     </div>
   </section>
 
   <section class="features" aria-labelledby="features-title">
-    <h2 class="features-title" id="features-title">Everything you need to remember a sentence</h2>
+    <h2 class="features-title" id="features-title">Three ways to practise, plus TOEIC</h2>
     <div class="feature-grid">
       <article class="feature">
         <span class="feature-icon"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4h7a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H2z"/><path d="M22 4h-7a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h8z"/></svg></span>
@@ -67,14 +67,14 @@
       </article>
       <article class="feature">
         <span class="feature-icon"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg></span>
-        <h3>Library and your notebooks</h3>
-        <p>Learn the lessons in the Library, or make your own notebooks and import sentences from a CSV file.</p>
+        <h3>TOEIC and your own notebooks</h3>
+        <p>Write down real TOEIC recordings, sit timed tests, or import your own words and sentences from a CSV file.</p>
       </article>
     </div>
   </section>
 
   <footer class="landing-footer">
-    <span>English Lemon</span>
+    <span>LemonT English</span>
     <span>Your progress is saved to your Google account.</span>
   </footer>
 </div>

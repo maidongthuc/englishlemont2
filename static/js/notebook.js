@@ -26,7 +26,10 @@ function openBook(id, kind) {
   $("save-btn").textContent = `Save ${currentKind}`; $("cancel-btn").hidden = true;
   // Nút quay lại về đúng khu chứa sổ này
   currentArea = books.find(b => b.id === id)?.library ? "library" : "mine";
-  $("back").textContent = currentArea === "library" ? "‹ Library" : "‹ My notebooks";
+  currentGroup = groupOf(books.find(b => b.id === id))?.key || null;
+  $("back").textContent = `‹ ${currentGroup ? groupOf(books.find(b => b.id === id)).name : AREA_NAMES[currentArea]}`;
+  // Sổ chưa có gì thì mở sẵn phần thêm từ / câu
+  $("book-editor").open = !items.some(it => it.notebookId === id && kindOf(it) === currentKind);
   showView("book");
   renderBook();
   window.scrollTo(0, 0);
@@ -35,7 +38,7 @@ function closeBook() {
   currentBook = null;
   $("view-book").hidden = true;
   document.title = "My English Notebooks";
-  openArea(currentArea || "mine");
+  openArea(currentArea || "mine", currentGroup);
 }
 $("back").addEventListener("click", closeBook);
 $("tab-words").addEventListener("click", () => openBook(currentBook, "word"));
@@ -186,6 +189,7 @@ function renderTabs(all) {
   $("tab-words").setAttribute("aria-pressed", word);
   $("tab-sentences").setAttribute("aria-pressed", !word);
   $("book-intro").textContent = `Tap a ${currentKind} to see its meaning and hear it read aloud.`;
+  $("book-editor-title").textContent = `Add ${currentKind}s`;
   $("f-sentence-label").textContent = word ? "English word" : "English sentence";
   $("f-sentence").placeholder = word ? "gift" : "I have to complete my English assignment tonight.";
   $("f-meaning").placeholder = word ? "quà" : "Tối nay tôi phải làm xong bài tập tiếng Anh.";
@@ -200,7 +204,7 @@ function renderTabs(all) {
 function renderBook() {
   const b = books.find(x => x.id === currentBook);
   if (!b) { closeBook(); return; }
-  $("book-title").innerHTML = `<span class="hl" style="background:linear-gradient(transparent 55%, ${esc(b.color)} 55%)">${esc(b.name)}</span>`;
+  $("book-title").textContent = bookTitle(b);
   document.title = b.name + " · My English Notebooks";
   const editable = canEdit(b);
   $("book-library-tag").hidden = !b.library;
@@ -267,6 +271,7 @@ $("list").addEventListener("click", (e) => {
     $("f-sentence").value = it.term; $("f-meaning").value = it.meaning;
     if (it.word) for (const [key, id] of Object.entries(WORD_FIELDS)) $(id).value = it.word[key] || "";
     $("word-fields").open = !!it.word;
+    $("book-editor").open = true;
     $("save-btn").textContent = "Save changes"; $("cancel-btn").hidden = false; showMsg("");
     $("form").scrollIntoView({ behavior: "smooth", block: "start" });
     $("f-sentence").focus({ preventScroll: true });

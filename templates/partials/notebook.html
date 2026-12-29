@@ -39,8 +39,9 @@
   </div>
   <p class="intro" id="book-intro">Tap a sentence to see its meaning and hear it read aloud.</p>
 
-  <div id="book-editor">
-  <form class="sheet" id="form" autocomplete="off">
+  <details class="sheet drawer" id="book-editor">
+  <summary id="book-editor-title"></summary>
+  <form id="form" autocomplete="off">
     <label for="f-sentence" id="f-sentence-label">English sentence</label>
     <input type="text" id="f-sentence" placeholder="I have to complete my English assignment tonight." required>
     <label for="f-meaning">Meaning</label>
@@ -59,7 +60,7 @@
     <p class="msg" id="form-msg" role="status"></p>
   </form>
 
-  <div class="sheet import">
+  <div class="import">
     <label id="csv-label">Add many sentences from a CSV file</label>
     <p class="import-help" id="csv-help-sentences">Two columns: <b>sentence</b>, <b>meaning</b>. Sentences already in this notebook are skipped.</p>
     <p class="import-help" id="csv-help-words" hidden>Columns: <b>word</b>, <b>pronunciation</b>, <b>part of speech</b>, <b>meaning</b>, <b>sentence</b>, <b>sentence meaning</b>. Only <b>word</b> and <b>meaning</b> are required. If a row also has a sentence and its meaning, that sentence is added to the Sentences tab. Anything already in this notebook is skipped.</p>
@@ -72,7 +73,7 @@
     </div>
     <p class="msg" id="csv-msg" role="status"></p>
   </div>
-  </div>
+  </details>
 
   <div class="toolbar">
     <div class="search">

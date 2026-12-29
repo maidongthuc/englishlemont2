@@ -1,72 +1,50 @@
 <!-- ===== VOCABULARY: Library, My notebooks or Review ===== -->
 <section id="view-vocab" hidden>
-  <a class="back" href="/">‹ Home</a>
-  <h1><span class="hl">Vocabulary</span></h1>
-  <p class="intro">Open the Library for ready-made lessons, your own notebooks, or the words and sentences you saved to review.</p>
+  <h1>Vocabulary</h1>
+  <p class="intro">Ready-made lessons, your own notebooks, and what you saved to review.</p>
 
   <div class="choices">
-    <button type="button" class="choice choice-library" id="go-library">
-      <span class="choice-art" aria-hidden="true">
-        <span class="mini-book" style="background:#ffd84d"></span>
-        <span class="mini-book" style="background:#9cc9f5"></span>
-        <span class="mini-book" style="background:#f5b0b0"></span>
-      </span>
+    <button type="button" class="choice" id="go-library">
+      <span class="choice-icon tint-lemon" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h4v16H4zM10 4h4v16h-4zM16.2 5l3.8-1 3 15-3.800 1z" transform="translate(-1.500 0)"/></svg></span>
       <span class="choice-title">Library</span>
       <span class="choice-text" id="library-choice-text">Lessons prepared for everyone. Your progress is your own.</span>
       <span class="choice-count" id="library-count"></span>
-      <span class="choice-go" aria-hidden="true">Open ›</span>
     </button>
-    <button type="button" class="choice choice-mine" id="go-mine">
-      <span class="choice-art" aria-hidden="true">
-        <span class="mini-book" style="background:#a8dcc1"></span>
-        <span class="mini-book" style="background:#c9b6f2"></span>
-      </span>
+    <button type="button" class="choice" id="go-mine">
+      <span class="choice-icon tint-sky" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6zM6 3v18M10 8h5M10 12h5"/></svg></span>
       <span class="choice-title">My notebooks</span>
       <span class="choice-text">Your own notebooks. Only you can see them.</span>
       <span class="choice-count" id="mine-count"></span>
-      <span class="choice-go" aria-hidden="true">Open ›</span>
     </button>
-    <button type="button" class="choice choice-review" id="go-review">
-      <span class="choice-art" aria-hidden="true">
-        <span class="mini-card">↻</span>
-      </span>
+    <button type="button" class="choice" id="go-review">
+      <span class="choice-icon tint-peach" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.300 6M20 4v7h-7"/></svg></span>
       <span class="choice-title">Review</span>
-      <span class="choice-text">Words and sentences you added to practise again, from any notebook.</span>
+      <span class="choice-text">Words and sentences you added to practise again.</span>
       <span class="choice-count" id="review-count"></span>
-      <span class="choice-go" aria-hidden="true">Open ›</span>
     </button>
   </div>
 </section>
 
-<!-- ===== ONE AREA: the Library or My notebooks ===== -->
+<!-- ===== ONE AREA (Library or My notebooks): its levels, or the lessons of one level ===== -->
 <section id="view-shelf" hidden>
-  <button class="back" id="shelf-back">‹ Vocabulary</button>
+  <button class="back" id="shelf-back"></button>
+  <h1 id="shelf-title"></h1>
+  <p class="intro" id="shelf-help"></p>
 
-  <div id="area-library" hidden>
-    <h1><span class="hl">Library</span></h1>
-    <p class="intro" id="library-help">Notebooks prepared for everyone. Your progress on them is your own.</p>
-    <form class="sheet new-book" id="lib-form" autocomplete="off" hidden>
-      <div>
-        <label for="lib-name">New Library notebook</label>
-        <input type="text" id="lib-name" placeholder="e.g. A1 - Lesson 5" maxlength="60" required>
-      </div>
-      <button type="submit" class="btn">Add to Library</button>
-    </form>
-    <p class="msg" id="lib-msg" role="status"></p>
-    <div class="shelf" id="shelf-library"></div>
-  </div>
+  <div class="levels" id="levels"></div>
+  <h2 class="shelf-other" id="shelf-other" hidden>Other notebooks</h2>
+  <div class="shelf" id="shelf"></div>
 
-  <div id="area-mine" hidden>
-    <h1>My <span class="hl">notebooks</span></h1>
-    <p class="intro">Only you can see these. Tap a notebook to open it.</p>
-    <form class="sheet new-book" id="book-form" autocomplete="off">
+  <details class="sheet drawer" id="new-book-box">
+    <summary>Add a notebook</summary>
+    <form class="new-book" id="book-form" autocomplete="off">
       <div>
-        <label for="b-name">New notebook name</label>
-        <input type="text" id="b-name" placeholder="e.g. Everyday conversation" maxlength="60" required>
+        <label for="b-name">Notebook name</label>
+        <input type="text" id="b-name" maxlength="60" required>
       </div>
       <button type="submit" class="btn">Create notebook</button>
     </form>
-    <p class="msg" id="book-msg" role="status"></p>
-    <div class="shelf" id="shelf"></div>
-  </div>
+    <p class="import-help">Name it like “A2 - Lesson 1” and it is placed under A2.</p>
+  </details>
+  <p class="msg" id="book-msg" role="status"></p>
 </section>

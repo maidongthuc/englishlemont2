@@ -117,6 +117,7 @@ $("csv-file").addEventListener("change", async (e) => {
     await persist();
     // File từ vựng thì mở tab Words, file câu thì mở tab Sentences, để thấy ngay phần vừa thêm
     if (kind !== currentKind) openBook(currentBook, kind); else renderBook();
+    $("book-editor").open = true; // để thấy thông báo bên dưới
     msg.textContent = `Added ${countText(added).replace(" · ", " and ")} from “${file.name}”.${skipped}`;
   } catch {
     const ids = new Set(added.map(x => x.id));

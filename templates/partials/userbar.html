@@ -1,18 +1,29 @@
-<!-- ===== Signed-in bar ===== -->
-<div class="userbar" id="userbar" hidden>
-  <a class="brand brand-btn" href="/" aria-label="LemonT English, home">
-    <img src="{{ url_for('static', filename='favicon.svg') }}" alt="" width="34" height="34">
-    <span>LemonT English</span>
-  </a>
-  <nav class="pages" aria-label="Pages">
-    {%- for name, url in [("TOEIC Listening", "/toeic"), ("ETS 2027", "/ets2027"), ("Vocabulary", "/vocabulary")] %}
-    <a href="{{ url }}"{% if page == url[1:] %} aria-current="page"{% endif %}>{{ name }}</a>
-    {%- endfor %}
-  </nav>
-  <span class="user">
-    <img id="user-avatar" alt="" width="28" height="28" referrerpolicy="no-referrer" hidden>
-    <span id="user-name"></span>
-    <span class="tag" id="admin-tag" hidden>Admin</span>
-  </span>
-  <button type="button" class="icon-btn" id="signout">Sign out</button>
-</div>
+<!-- ===== Top bar (signed in): brand, pages, account. On phones the pages move to a bar at the bottom ===== -->
+{% macro nav_icon(name) -%}
+<svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+{%- if name == "home" %}<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>
+{%- elif name == "vocabulary" %}<path d="M2 4h7a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H2z"/><path d="M22 4h-7a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h8z"/>
+{%- elif name == "toeic" %}<path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1v-6h3z"/><path d="M3 19a2 2 0 0 0 2 2h1v-6H3z"/>
+{%- else %}<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 13l2 2 4-4"/>{% endif %}</svg>
+{%- endmacro %}
+<header class="topbar" id="userbar" hidden>
+  <div class="topbar-in">
+    <a class="brand" href="/" aria-label="LemonT English, home">
+      <img src="{{ url_for('static', filename='favicon.svg') }}" alt="" width="36" height="36">
+      <span>LemonT English</span>
+    </a>
+    <nav class="pages" aria-label="Pages">
+      {%- for name, long, short in [("home", "Home", "Home"), ("vocabulary", "Vocabulary", "Vocabulary"), ("toeic", "TOEIC Listening", "Listening"), ("tests", "Practice tests", "Tests")] %}
+      <a class="page-{{ name }}" href="{{ '/' if name == 'home' else '/' ~ name }}"{% if page == name %} aria-current="page"{% endif %}>{{ nav_icon(name) }}<span class="long">{{ long }}</span><span class="short">{{ short }}</span></a>
+      {%- endfor %}
+    </nav>
+    <div class="account">
+      <span class="user">
+        <img id="user-avatar" alt="" width="32" height="32" referrerpolicy="no-referrer" hidden>
+        <span id="user-name"></span>
+        <span class="tag" id="admin-tag" hidden>Admin</span>
+      </span>
+      <button type="button" class="icon-btn" id="signout">Sign out</button>
+    </div>
+  </div>
+</header>

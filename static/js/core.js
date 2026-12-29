@@ -63,9 +63,20 @@ function bookStatus(list) {
   return { cls: "todo", text: "Not started" };
 }
 
+// Tiến độ của nhiều mục: mỗi mục tính cả ba cách học. Trả về [đã xong, tổng]
+const progressOf = (list) => [list.reduce((n, it) => n + MODES.filter(m => stateOf(it, m) === "done").length, 0), list.length * MODES.length];
+
+// Lát chanh 8 múi: xong tới đâu múi đầy tới đó (có làm là đầy ít nhất một múi, xong hết mới đủ 8)
+function lemonSlice(done, all) {
+  const full = !all || !done ? 0 : done >= all ? 8 : Math.max(1, Math.floor(8 * done / all));
+  const wedges = Array.from({ length: 8 }, (_, i) =>
+    `<path class="${i < full ? "full" : ""}" d="M50 41 L41 18 A33 33 0 0 1 59 18 Z" transform="rotate(${i * 45 + 22.5} 50 50)"/>`).join("");
+  return `<svg class="slice" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"/>${wedges}</svg>`;
+}
+
 /* ---------- Trang và màn hình ---------- */
-// Home, TOEIC Listening, ETS 2027 and Vocabulary are separate pages. Inside a page, each screen has its own address
-// (/ets2027/1/part-3), so Back, reload and links work. Every page defines startPage(), and route() to open the current address.
+// Home, TOEIC Listening, Practice tests and Vocabulary are separate pages. Inside a page, each screen has its own address
+// (/toeic/2027/1/part-3), so Back, reload and links work. Every page defines startPage(), and route() to open the current address.
 function showView(name) {
   for (const s of document.querySelectorAll("main > section")) s.hidden = s.id !== `view-${name}`;
   window.scrollTo(0, 0);

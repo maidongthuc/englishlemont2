@@ -4,11 +4,11 @@ let currentArea = null; // "library" | "mine" | null (đang ở màn hình chọ
 
 // kind: "word" | "sentence"; bỏ trống thì mở tab nào có nội dung
 const bookPath = (id, kind) => `/vocabulary/book/${encodeURIComponent(id)}${kind ? `/${kind}s` : ""}`;
-// /vocabulary, /vocabulary/library, /vocabulary/mine, /vocabulary/review hoặc /vocabulary/book/<id>[/words | /sentences]
+// /vocabulary, /vocabulary/library[/a1], /vocabulary/mine[/a1], /vocabulary/review hoặc /vocabulary/book/<id>[/words | /sentences]
 function route() {
   stopSounds();
   const [where, id, tab] = pathParts();
-  if (where === "library" || where === "mine") openArea(where);
+  if (where === "library" || where === "mine") openArea(where, id);
   else if (where === "review") openReview();
   else if (where === "book" && books.some(b => b.id === id)) openBook(id, { words: "word", sentences: "sentence" }[tab]);
   else showVocab();
@@ -27,66 +27,107 @@ function showVocab() {
   renderShelf();
 }
 
-function openArea(area) {
+const AREA_NAMES = { library: "Library", mine: "My notebooks" };
+let currentGroup = null; // bộ đang mở trong khu, vd. "a1"; null: đang xem các bộ
+
+// "a1 - lesson 3" -> bộ A1, bài "Lesson 3"; "Youtube - 8000 sentence - lesson 1" -> bộ "Youtube - 8000 sentence".
+// Tên không theo dạng này thì không thuộc bộ nào
+const upperFirst = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+function groupOf(b) {
+  const name = (b?.name || "").trim();
+  const level = name.match(/^([abc][12])(?![\p{L}\p{N}])[\s\-–—:.|]*(.*)$/iu);
+  if (level) return { key: level[1].toLowerCase(), name: level[1].toUpperCase(), lesson: upperFirst(level[2] || name) };
+  const series = name.match(/^(.*[^\s\-–—:.|])[\s\-–—:.|]+((?:lesson|unit|day|chapter|bài)\s*\d.*)$/iu);
+  return series && { key: series[1].toLowerCase(), name: upperFirst(series[1]), lesson: upperFirst(series[2]) };
+}
+// "a1 - lesson 3" hiện là "A1 · Lesson 3"
+function bookTitle(b) {
+  const g = groupOf(b);
+  return g ? (g.lesson.toLowerCase() === b.name.trim().toLowerCase() ? g.lesson : `${g.name} · ${g.lesson}`) : b.name;
+}
+const byName = (a, b) => a.localeCompare(b, "vi", { sensitivity: "base", numeric: true });
+const areaBooks = (area) => books.filter(b => !!b.library === (area === "library"));
+
+// group: mở luôn một bộ, vd. "a1"; bộ không còn sổ nào thì về danh sách bộ
+function openArea(area, group = null) {
   currentArea = area;
-  setPath(`/vocabulary/${area}`);
-  $("area-library").hidden = area !== "library";
-  $("area-mine").hidden = area !== "mine";
-  $("book-msg").textContent = ""; $("lib-msg").textContent = "";
+  currentGroup = areaBooks(area).some(b => groupOf(b)?.key === group) ? group : null;
+  setPath(`/vocabulary/${area}${currentGroup ? `/${encodeURIComponent(currentGroup)}` : ""}`);
+  $("book-msg").textContent = "";
+  $("book-form").reset();
+  $("new-book-box").open = area === "mine" && !areaBooks(area).length;
   showView("shelf");
   renderShelf();
 }
 
 $("go-library").addEventListener("click", () => openArea("library"));
 $("go-mine").addEventListener("click", () => openArea("mine"));
-$("shelf-back").addEventListener("click", showVocab);
+$("shelf-back").addEventListener("click", () => currentGroup ? openArea(currentArea) : showVocab());
 
-/* ---------- Giá sổ tay ---------- */
+/* ---------- Các bộ và các sổ ---------- */
 function renderShelf() {
-  $("lib-form").hidden = !isAdmin;
   $("admin-tag").hidden = !isAdmin;
-  $("library-help").textContent = isAdmin
-    ? "Notebooks for everyone. You are an admin: add and edit them here. Everyone learns them with their own progress."
-    : "Notebooks prepared for everyone. Your progress on them is your own.";
   $("library-choice-text").textContent = isAdmin
     ? "Lessons for everyone. You are an admin: you can add and edit them."
     : "Lessons prepared for everyone. Your progress is your own.";
-  $("library-count").textContent = areaCount(books.filter(b => b.library));
-  $("mine-count").textContent = areaCount(books.filter(b => !b.library));
+  $("library-count").textContent = areaCount(areaBooks("library"));
+  $("mine-count").textContent = areaCount(areaBooks("mine"));
   $("review-count").textContent = countText(items.filter(it => it.review));
-  fillShelf($("shelf-library"), books.filter(b => b.library),
-    isAdmin ? "The Library is empty. Add the first notebook above." : "The Library is empty for now.");
-  fillShelf($("shelf"), books.filter(b => !b.library),
-    "You don't have any notebooks yet. Enter a name and tap “Create notebook” to start.");
-}
+  if (!currentArea) return;
 
-function fillShelf(shelf, list, emptyText) {
-  if (!list.length) {
-    shelf.innerHTML = `<p class="empty" style="grid-column:1/-1">${emptyText}</p>`;
-    return;
+  const library = currentArea === "library", all = areaBooks(currentArea);
+  const groups = new Map(), loose = [];
+  for (const b of all) {
+    const g = groupOf(b);
+    if (!g) loose.push(b);
+    else if (groups.has(g.key)) groups.get(g.key).books.push(b);
+    else groups.set(g.key, { ...g, books: [b] });
   }
-  const sorted = [...list].sort((a, b) => a.name.localeCompare(b.name, "vi", { sensitivity: "base", numeric: true }));
-  shelf.innerHTML = sorted.map(b => {
-    const mine = items.filter(it => it.notebookId === b.id);
-    const st = bookStatus(mine);
+  const open = groups.get(currentGroup);
+  $("shelf-back").textContent = open ? `‹ ${AREA_NAMES[currentArea]}` : "‹ Vocabulary";
+  $("shelf-title").textContent = open ? open.name : AREA_NAMES[currentArea];
+  $("shelf-help").textContent = open ? areaCount(open.books)
+    : library ? "Choose a level, then a lesson. Your progress is your own." : "Only you can see these.";
+  document.title = `${open ? open.name : AREA_NAMES[currentArea]} · My English Notebooks`;
+  $("new-book-box").hidden = library && !isAdmin;
+  $("b-name").placeholder = open ? `${open.name} - Lesson ${open.books.length + 1}` : library ? "A2 - Lesson 1" : "Everyday conversation";
+
+  $("levels").hidden = !!open || !groups.size;
+  $("levels").innerHTML = open ? "" : [...groups.values()].sort((a, b) => byName(a.name, b.name)).map((g, i) => {
+    const ids = new Set(g.books.map(b => b.id)), mine = items.filter(it => ids.has(it.notebookId));
     return `
-      <button class="book" data-id="${b.id}" style="background:${esc(b.color)}" aria-label="Open notebook ${esc(b.name)}">
-        <span class="label">
-          <span class="label-title">${esc(b.name)}</span>
-          <span class="label-count" style="display:block">${countText(mine)}</span>
-          <span class="status ${st.cls}">${st.text}</span>
-        </span>
+      <button type="button" class="level tint-${["mint", "sky", "peach", "lilac"][i % 4]}" data-group="${esc(g.key)}">
+        <span class="level-name${g.name.length > 4 ? " long" : ""}">${esc(g.name)}</span>
+        ${lemonSlice(...progressOf(mine))}
+        <span class="level-text"><b>${plural(g.books.length, "lesson")}</b><span>${countText(mine)}</span></span>
       </button>`;
   }).join("");
+  const shown = open ? open.books : loose;
+  $("shelf-other").hidden = !!open || !groups.size || !loose.length;
+  $("shelf").innerHTML = shown.length ? [...shown].sort((a, b) => byName(a.name, b.name)).map(b => bookHtml(b, open)).join("")
+    : groups.size ? "" : `<p class="empty">${!library ? "You don't have any notebooks yet. Enter a name below to create the first one."
+      : isAdmin ? "The Library is empty. Add the first notebook below." : "The Library is empty for now."}</p>`;
+}
+
+function bookHtml(b, inGroup) {
+  const mine = items.filter(it => it.notebookId === b.id), st = bookStatus(mine);
+  return `
+    <button type="button" class="book" data-id="${b.id}">
+      <span class="book-text"><span class="book-name">${esc(inGroup ? groupOf(b).lesson : b.name)}</span>
+        <span class="book-count">${countText(mine)}</span>
+        <span class="status ${st.cls}">${st.text}</span></span>
+      ${lemonSlice(...progressOf(mine))}
+    </button>`;
 }
 
 // Tên sổ không trùng trong cùng một khu (Library hoặc My notebooks)
 const sameSection = (a, b) => !!a.library === !!b.library;
 
-async function createBook(form, input, msg, library) {
-  const name = input.value.trim();
+$("book-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const name = $("b-name").value.trim(), msg = $("book-msg"), library = currentArea === "library";
   msg.classList.remove("error");
-  if (!name) return;
+  if (!name || (library && !isAdmin)) return;
   if (books.some(b => sameSection(b, { library }) && b.name.toLowerCase() === name.toLowerCase())) {
     msg.textContent = "A notebook with this name already exists."; msg.classList.add("error"); return;
   }
@@ -95,27 +136,23 @@ async function createBook(form, input, msg, library) {
   books.push(b);
   try {
     await persist();
-    form.reset();
+    $("book-form").reset();
+    // Sổ mới thuộc bộ khác thì mở bộ đó để thấy ngay
+    const group = groupOf(b)?.key || null;
+    if (group !== currentGroup) openArea(currentArea, group); else renderShelf();
     msg.textContent = `Created “${name}”.`;
-    renderShelf();
   } catch {
     books = books.filter(x => x.id !== b.id);
     msg.textContent = saveFail("the notebook");
     msg.classList.add("error");
   }
-}
-$("book-form").addEventListener("submit", (e) => {
-  e.preventDefault();
-  createBook($("book-form"), $("b-name"), $("book-msg"), false);
-});
-$("lib-form").addEventListener("submit", (e) => {
-  e.preventDefault();
-  if (isAdmin) createBook($("lib-form"), $("lib-name"), $("lib-msg"), true);
 });
 
-for (const shelf of [$("shelf"), $("shelf-library")]) {
-  shelf.addEventListener("click", (e) => {
-    const btn = e.target.closest(".book");
-    if (btn) openBook(btn.dataset.id);
-  });
-}
+$("levels").addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-group]");
+  if (btn) openArea(currentArea, btn.dataset.group);
+});
+$("shelf").addEventListener("click", (e) => {
+  const btn = e.target.closest(".book");
+  if (btn) openBook(btn.dataset.id);
+});

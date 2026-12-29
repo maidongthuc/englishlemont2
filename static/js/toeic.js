@@ -77,12 +77,12 @@ async function loadToeicTest(test) {
   const [data] = await Promise.all([toeicJson(`test${test}/index.json`), loadToeicProgress(test)]);
   toeicCache[test] = data;
 }
-const partPath = () => `/toeic/${tTest}/part-${tPart.part}`;
-// /toeic, /toeic/1, /toeic/1/part-3 hoặc /toeic/1/part-3/<bài>
+const partPath = () => `/toeic/${ETS_READY}/${tTest}/part-${tPart.part}`;
+// /toeic (chọn bộ đề), /toeic/2027/1, /toeic/2027/1/part-3 hoặc /toeic/2027/1/part-3/<bài>
 async function route() {
   stopToeic();
-  const [test, part, set] = pathParts(), t = Number(test);
-  if (!TOEIC_TESTS.includes(t)) return openToeic();
+  const [test, part, set] = etsPath() || [], t = Number(test);
+  if (!TOEIC_TESTS.includes(t)) return openToeicBooks();
   if (part) {
     try { await loadToeicTest(t); } catch { return openToeic(t); }
     const p = toeicCache[t].parts.find(x => `part-${x.part}` === part), s = p?.sets.find(x => x.id === set);
@@ -98,17 +98,27 @@ async function startPage() {
   await route();
 }
 
+function openToeicBooks() {
+  stopToeic();
+  setPath("/toeic");
+  document.title = "TOEIC Listening · LemonT English";
+  $("toeic-books").innerHTML = etsBooksHtml(TOEIC_TESTS);
+  showView("toeic-books");
+}
+$("toeic-books").addEventListener("click", (e) => { if (e.target.closest("[data-year]")) openToeic(); });
+$("toeic-back").addEventListener("click", openToeicBooks);
+
 async function openToeic(test = tTest || TOEIC_TESTS[0]) {
   stopToeic();
-  setPath(test ? `/toeic/${test}` : "/toeic");
-  document.title = "TOEIC Listening · LemonT English";
+  setPath(`/toeic/${ETS_READY}/${test}`);
+  document.title = `ETS ${ETS_READY} · TOEIC Listening`;
+  $("toeic-book-title").textContent = `ETS ${ETS_READY} · Listening`;
   showView("toeic");
   $("toeic-msg").textContent = "";
   $("toeic-tests").innerHTML = Array.from({ length: 10 }, (_, i) => i + 1).map(n => {
     const ready = TOEIC_TESTS.includes(n);
     return `<button type="button" class="test-tab" data-test="${n}" aria-pressed="${n === test}" ${ready ? "" : 'disabled title="Coming soon"'}>Test ${n}</button>`;
   }).join("");
-  if (!test) { $("toeic-msg").textContent = "The recordings are coming soon."; return; }
   if (!toeicCache[test]) {
     $("toeic-parts").innerHTML = "";
     try {
@@ -121,12 +131,12 @@ async function openToeic(test = tTest || TOEIC_TESTS[0]) {
   tTest = test;
   $("toeic-parts").innerHTML = toeicCache[test].parts.map(p => {
     const t = tally(linesOf(p));
-    return `<button type="button" class="choice" data-part="${p.part}">
-      <span class="choice-title">Part ${p.part}</span>
+    return `<button type="button" class="part-card" data-part="${p.part}">
+      ${lemonSlice(t.tried, t.all)}
+      <span class="part-card-text"><span class="choice-title">Part ${p.part}</span>
       <span class="choice-text">${esc(p.title)}</span>
       <span class="choice-count">${plural(p.sets.length, p.part < 3 ? "question" : "recording")} · ${plural(t.all, "sentence")}</span>
-      <span class="bar" aria-hidden="true"><span style="width:${100 * t.tried / t.all}%"></span></span>
-      <span class="choice-text">${t.tried} of ${t.all} done</span>
+      <span class="choice-text">${t.tried} of ${t.all} done</span></span>
     </button>`;
   }).join("");
 }
@@ -146,6 +156,7 @@ function openPart(part) {
   signFiles(filesOf(part.sets)).catch(() => {}); // xin link trước để bấm vào bài là nghe được ngay
   showView("toeic-part");
   const t = tally(linesOf(part));
+  $("toeic-part-back").textContent = `‹ ETS ${ETS_READY} · Test ${tTest}`;
   $("toeic-part-title").textContent = `Test ${tTest} · Part ${part.part}`;
   $("toeic-part-intro").textContent = PART_NOTES[part.part];
   $("toeic-continue").textContent = !t.tried ? "Start" : t.tried < t.all ? "Continue" : "Start again";
@@ -259,7 +270,7 @@ function showLine() {
   playFile(l.audio);
 }
 
-const renderToeicStatus = () => { $("toeic-progress").textContent = `Learned ${tDone} / ${tLines.length}`; };
+const renderToeicStatus = () => { $("toeic-progress").textContent = `Learned ${tDone} / ${tLines.length}`; $("toeic-bar").style.width = `${100 * tDone / tLines.length}%`; };
 
 // Đánh dấu các từ của đáp án mà người học gõ sai hoặc thiếu (dãy con chung dài nhất)
 function markMissed(en, answer) {

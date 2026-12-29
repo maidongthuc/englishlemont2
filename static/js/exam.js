@@ -1,4 +1,4 @@
-// ETS 2027: a practice test with the parts the person ticks (Listening first, then Reading), all questions on one page.
+// Practice tests (ETS books): a test with the parts the person ticks (Listening first, then Reading), all questions on one page.
 // The person sets the time. In Parts 1 to 4 every question has its own player (replay, slow, move back and forth),
 // or, if they choose so, the recording plays once from start to end as in the real test.
 // Files are made by tools/exam_build.py and come from exam<n>/ in Supabase, or from toeic_data/ in the preview (toeic-files.js).
@@ -68,7 +68,7 @@ const clock = (sec) => {
   const s = Math.max(0, Math.ceil(sec)), h = Math.floor(s / 3600);
   return (h ? `${h}:${String(Math.floor(s / 60) % 60).padStart(2, "0")}` : Math.floor(s / 60)) + `:${String(s % 60).padStart(2, "0")}`;
 };
-const examPath = (test, parts) => `/ets2027/${test}/${parts.length === 7 ? "full" : `parts-${parts.join("-")}`}`;
+const examPath = (test, parts) => `/tests/${ETS_READY}/${test}/${parts.length === 7 ? "full" : `parts-${parts.join("-")}`}`;
 const partsName = (parts) => parts.length === 7 ? "Full test" : parts.length === 1 ? `Part ${parts[0]}` : `Parts ${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
 const examName = (run) => `Test ${run.test} · ${partsName(run.parts)}`;
 
@@ -88,11 +88,11 @@ async function loadPaper(test) {
   }
 }
 
-/* ---------- Địa chỉ: /ets2027, /ets2027/1 (chọn Part), /ets2027/1/full hoặc /ets2027/1/parts-1-3 (đang làm) ---------- */
+/* ---------- Địa chỉ: /tests (chọn bộ đề), /tests/2027/1 (chọn Part), /tests/2027/1/full hoặc /tests/2027/1/parts-1-3 (đang làm) ---------- */
 async function route() {
   stopExam();
-  const [test, screen = ""] = pathParts(), t = Number(test);
-  if (!EXAM_TESTS.includes(t)) return openExam();
+  const [test, screen = ""] = etsPath() || [], t = Number(test);
+  if (!EXAM_TESTS.includes(t)) return openExamBooks();
   const parts = screen === "full" ? ALL_PARTS : ALL_PARTS.filter(p => /^parts(-[1-7])+$/.test(screen) && screen.split("-").includes(String(p)));
   const saved = savedRun();
   // Tải lại trang khi đang làm: làm tiếp
@@ -119,16 +119,26 @@ function suggested(key, parts) {
   return mine.reduce((n, p) => n + usualMinutes(p), 0);
 }
 
+function openExamBooks() {
+  stopExam();
+  setPath("/tests");
+  document.title = "Practice tests · LemonT English";
+  $("exam-books").innerHTML = etsBooksHtml(EXAM_TESTS);
+  showView("exam-books");
+}
+$("exam-books").addEventListener("click", (e) => { if (e.target.closest("[data-year]")) openExam(); });
+$("exam-back").addEventListener("click", openExamBooks);
+
 async function openExam(test = xTest, parts = []) {
   stopExam();
-  setPath(test ? `/ets2027/${test}` : "/ets2027");
-  document.title = "ETS 2027 · LemonT English";
+  setPath(`/tests/${ETS_READY}/${test}`);
+  document.title = `ETS ${ETS_READY} · Practice tests`;
+  $("exam-book-title").textContent = `ETS ${ETS_READY}`;
   showView("exam");
   $("exam-msg").textContent = ""; $("exam-setup-msg").textContent = "";
   $("exam-tests").innerHTML = Array.from({ length: 10 }, (_, i) => i + 1).map(n =>
     `<button type="button" class="test-tab" data-test="${n}" aria-pressed="${n === test}" ${EXAM_TESTS.includes(n) ? "" : 'disabled title="Coming soon"'}>Test ${n}</button>`).join("");
   $("exam-setup").hidden = true;
-  if (!test) { $("exam-msg").textContent = "The tests are coming soon."; return; }
   const saved = savedRun();
   $("exam-resume").hidden = !saved;
   if (saved) $("exam-resume-text").textContent = `${examName(saved)} is not finished: ${plural(Object.keys(saved.answers).length, "answer")} saved.`
@@ -308,7 +318,7 @@ function runExam() {
   examWrite("run", xRun);
   setPath(examPath(xRun.test, xRun.parts));
   xKey = null;
-  document.title = `${examName(xRun)} · ETS 2027`;
+  document.title = `${examName(xRun)} · ETS ${ETS_READY}`;
   showView("exam-run");
   $("exam-result").hidden = true;
   $("exam-bar").hidden = false;
@@ -490,7 +500,7 @@ async function finishExam(timeUp) {
   $("exam-paper").innerHTML = paperHtml(parts, run.answers, key);
   $("exam-bar").hidden = true;
   $("exam-result").hidden = false;
-  $("exam-leave").textContent = "‹ ETS 2027";
+  $("exam-leave").textContent = `‹ ETS ${ETS_READY}`;
   window.scrollTo(0, 0);
 }
 $("exam-review-map").addEventListener("click", (e) => {

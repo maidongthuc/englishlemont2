@@ -1,8 +1,15 @@
+<!-- ===== TOEIC LISTENING: choose the ETS book ===== -->
+<section id="view-toeic-books" hidden>
+  <h1>TOEIC Listening</h1>
+  <p class="intro">Choose a set of tests. You hear one sentence at a time and type it.</p>
+  <div class="ets-books" id="toeic-books"></div>
+</section>
+
 <!-- ===== TOEIC LISTENING: choose a test and a part ===== -->
 <section id="view-toeic" hidden>
-  <a class="back" href="/">‹ Home</a>
-  <h1><span class="hl">TOEIC Listening</span></h1>
-  <p class="intro">Choose a test, then a part. You hear one sentence at a time and type it.</p>
+  <button class="back" id="toeic-back">‹ TOEIC Listening</button>
+  <h1 id="toeic-book-title"></h1>
+  <p class="intro">Choose a test, then a part.</p>
   <div class="test-tabs" id="toeic-tests" role="group" aria-label="Test"></div>
   <p class="msg error" id="toeic-msg" role="status"></p>
   <div class="part-grid" id="toeic-parts"></div>
@@ -10,8 +17,8 @@
 
 <!-- ===== TOEIC LISTENING: the recordings of one part ===== -->
 <section id="view-toeic-part" hidden>
-  <button class="back" id="toeic-part-back">‹ TOEIC Listening</button>
-  <h1><span class="hl" id="toeic-part-title"></span></h1>
+  <button class="back" id="toeic-part-back"></button>
+  <h1 id="toeic-part-title"></h1>
   <p class="intro" id="toeic-part-intro"></p>
   <div class="row progress-row toeic-part-actions">
     <button type="button" class="btn" id="toeic-continue"></button>
@@ -34,6 +41,7 @@
         <span><span class="count" id="toeic-progress"></span> <span class="tag" id="toeic-again-tag" hidden>Try again</span></span>
         <span class="count" id="toeic-who"></span>
       </div>
+      <span class="bar" aria-hidden="true"><span id="toeic-bar"></span></span>
       <div class="row audio-row">
         <button type="button" class="btn" id="toeic-play" title="Press Tab to replay">▶ Play (Tab)</button>
         <button type="button" class="btn ghost" id="toeic-slow">Play slowly</button>
