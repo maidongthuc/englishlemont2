@@ -32,7 +32,7 @@ def toeic_tests():
 
 
 def exam_tests():
-    # Timed ETS 2027 tests made by tools/exam_build.py: like the lessons above, only in the preview on this computer
+    # Timed ETS 2027 tests made by tools/exam_build.py: served from here only in the preview; on the web they come from Supabase
     if not LOCAL_PREVIEW or not os.path.isdir(TOEIC_DIR):
         return []
     return [n for n in range(1, 11) if os.path.isfile(os.path.join(TOEIC_DIR, f"exam{n}", "exam.json"))]
@@ -192,7 +192,7 @@ def static_assets():
 PAGES = {
     "home": ("LemonT English", ["home"], ["data", "toeic-files", "home"]),
     "toeic": ("TOEIC Listening · LemonT English", ["toeic"], ["text", "toeic-files", "toeic"]),
-    "ets2027": ("ETS 2027 · LemonT English", ["exam"], ["exam"]),
+    "ets2027": ("ETS 2027 · LemonT English", ["exam"], ["toeic-files", "exam"]),
     "vocabulary": ("My English Notebooks", ["dashboard", "notebook", "review", "learn"],
                    ["data", "text", "dashboard", "notebook", "csv", "learn", "review", "speech"]),
 }

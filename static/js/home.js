@@ -5,9 +5,9 @@ function setCard(id, tests) {
 }
 async function startPage() {
   showView("home");
-  await Promise.all([loadData(), findToeicTests()]);
+  await Promise.all([loadData(), findToeicTests(), findExamTests()]);
   $("vocab-count").textContent = areaCount(books);
   setCard("toeic", TOEIC_TESTS);
-  setCard("exam", window.APP_CONFIG.examTests);
+  setCard("exam", EXAM_TESTS);
   if (loadFailed) showLoadError();
 }

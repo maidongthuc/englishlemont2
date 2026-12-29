@@ -2,9 +2,9 @@
 # Needs in .env (on this computer only, never on Vercel or in git):
 #   SUPABASE_URL=https://....supabase.co
 #   SUPABASE_SECRET_KEY=sb_secret_...
-#   .venv/bin/python tools/toeic_upload.py          # every test in toeic_data/
-# Safe to run again: files are replaced.
-import concurrent.futures as cf, json, mimetypes, os, re, time, urllib.error, urllib.request
+#   .venv/bin/python tools/toeic_upload.py          # every test<n> (TOEIC Listening) and exam<n> (ETS 2027) in toeic_data/
+# Safe to run again: only new and changed files are sent.
+import concurrent.futures as cf, hashlib, json, mimetypes, os, re, time, urllib.error, urllib.request
 from dotenv import load_dotenv
 
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -13,7 +13,11 @@ url, key = (os.environ.get("SUPABASE_URL") or "").rstrip("/"), os.environ.get("S
 if not url or not key:
     raise SystemExit("Put SUPABASE_URL and SUPABASE_SECRET_KEY in the .env file first.")
 data = os.path.join(root, "toeic_data")
-tests = sorted(int(m[1]) for d in os.listdir(data) if (m := re.fullmatch(r"test(\d+)", d)) and os.path.isfile(os.path.join(data, d, "index.json")))
+
+
+def folders(kind, main):
+    # Numbers of the finished test<n> or exam<n> folders
+    return sorted(int(m[1]) for d in os.listdir(data) if (m := re.fullmatch(kind + r"(\d+)", d)) and os.path.isfile(os.path.join(data, d, main)))
 
 
 def put(path, body):
@@ -23,7 +27,7 @@ def put(path, body):
         "apikey": key, "Authorization": f"Bearer {key}", "Content-Type": kind, "x-upsert": "true", "cache-control": f"max-age={age}"})
     for attempt in range(4):
         try:
-            return urllib.request.urlopen(req, timeout=60).close()
+            return urllib.request.urlopen(req, timeout=300).close()
         except urllib.error.HTTPError as e:
             if e.code not in (429, 500, 502, 503, 504) or attempt == 3:
                 raise SystemExit(f"{path}: Supabase answered {e.code} {e.read().decode('utf-8', 'replace')[:300]}")
@@ -32,15 +36,36 @@ def put(path, body):
         time.sleep(2 ** attempt)
 
 
-def send(path):
-    with open(os.path.join(data, path), "rb") as f: put(path, f.read())
+def uploaded(folder):
+    # {file name: MD5} of what Supabase already has
+    found, size = {}, 1000
+    while True:
+        body = json.dumps({"prefix": folder, "limit": size, "offset": len(found), "sortBy": {"column": "name", "order": "asc"}}).encode()
+        req = urllib.request.Request(f"{url}/storage/v1/object/list/toeic", data=body, headers={
+            "apikey": key, "Authorization": f"Bearer {key}", "Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=60) as r: page = json.load(r)
+        found.update((f["name"], ((f.get("metadata") or {}).get("eTag") or "").strip('"')) for f in page)
+        if len(page) < size: return found
 
 
-for t in tests:
-    files = sorted(f"test{t}/{f}" for f in os.listdir(os.path.join(data, f"test{t}")) if f != "index.json")
-    with cf.ThreadPoolExecutor(6) as ex:
-        for i, _ in enumerate(ex.map(send, files), 1):
-            if i % 100 == 0 or i == len(files): print(f"Test {t}: {i} of {len(files)} files", flush=True)
-    send(f"test{t}/index.json")
-put("tests.json", json.dumps(tests).encode())  # last: the page shows a test only when all its files are there
-print("Ready on the web: tests", *tests)
+def send(path, md5=None):
+    with open(os.path.join(data, path), "rb") as f: body = f.read()
+    if hashlib.md5(body).hexdigest() == md5: return 0
+    put(path, body)
+    return 1
+
+
+# main is sent last in each folder, and the list of tests last of all: the page shows a test only when all its files are there
+for kind, main, listing in (("test", "index.json", "tests.json"), ("exam", "exam.json", "exams.json")):
+    numbers = folders(kind, main)
+    if not numbers: continue
+    for n in numbers:
+        folder = f"{kind}{n}"
+        have = uploaded(folder)
+        files = sorted(f for f in os.listdir(os.path.join(data, folder)) if f != main)
+        with cf.ThreadPoolExecutor(6) as ex:
+            sent = sum(ex.map(lambda f: send(f"{folder}/{f}", have.get(f)), files))
+        sent += send(f"{folder}/{main}", have.get(main))
+        print(f"{folder}: {sent} of {len(files) + 1} files sent, the rest were already there", flush=True)
+    put(listing, json.dumps(numbers).encode())
+    print(f"Ready on the web: {kind}", *numbers, flush=True)

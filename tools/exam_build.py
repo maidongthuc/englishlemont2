@@ -1,7 +1,7 @@
 # Builds the timed ETS 2027 practice tests from the files in ../voice. Needs ffmpeg, numpy and scipy, so run it with that project's Python:
 #   ../voice/.venv/bin/python tools/exam_build.py 1 ../voice        # one test; several can run at the same time
 # Writes toeic_data/exam1/: exam.json (the paper), answers.json (key and explanations, opened only after submitting),
-# listening.mp3 and the Part 1 pictures. toeic_data/ stays on this computer: it is not in git and toeic_upload.py skips exam folders.
+# listening.mp3 and the Part 1 pictures. toeic_data/ is not in git; toeic_upload.py sends it to the private bucket in Supabase.
 import json, os, re, subprocess, sys
 import numpy as np
 from scipy.signal import fftconvolve

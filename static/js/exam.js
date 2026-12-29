@@ -1,10 +1,9 @@
 // ETS 2027: a practice test with the parts the person ticks (Listening first, then Reading), all questions on one page.
 // The person sets the time. In Parts 1 to 4 every question has its own player (replay, slow, move back and forth),
 // or, if they choose so, the recording plays once from start to end as in the real test.
-// Files are in toeic_data/exam<n>/ (made by tools/exam_build.py) and open only in the preview on this computer.
+// Files are made by tools/exam_build.py and come from exam<n>/ in Supabase, or from toeic_data/ in the preview (toeic-files.js).
 // The running test and the results are kept in this browser.
 /* ---------- Dữ liệu ---------- */
-const EXAM_TESTS = window.APP_CONFIG.examTests || [];
 const EXAM_PARTS = {
   1: ["Photographs", "Look at each picture, listen to four statements and choose the one that describes it best."],
   2: ["Question & response", "Listen to a question and three responses. Choose the best response."],
@@ -20,7 +19,7 @@ const LISTENING_MIN = 45, READING_MIN = 75, PART_MIN = { 5: 10, 6: 10, 7: 55 }, 
 const SLOW = 0.75;
 const LETTER = "ABCD";
 const examCache = {};
-let xTest = EXAM_TESTS[0] || null, xPaper = null, xKey = null;
+let xTest = null, xPaper = null, xKey = null;
 // {test, parts: [1, 3, 5], stage: "listening" | "reading", once: băng chạy một lần như thi thật, pos: vị trí băng khi once,
 //  minutes: {listening, reading} (0 = không giới hạn), deadline (0 = không giới hạn), answers: {số câu: "A"}}
 let xRun = null;
@@ -28,13 +27,25 @@ let xTimer = null, xSavedAt = 0, xClip = null, xSlow = false;
 const xAudio = new Audio();
 xAudio.preload = "auto";
 
-const examFile = (name, test = xTest) => `/files/exam/${test}/${name}`;
+// Trên web, băng và hình mở bằng địa chỉ có chữ ký, dùng được một ngày
+const xUrls = {}; // {số đề: {until, files: {"q1.jpg": địa chỉ}}}
+const examFile = (name, test = xTest) => EXAM_LOCAL ? `/files/exam/${test}/${name}` : xUrls[test]?.files[name] || "";
+async function signExam(test, paper, renew = false) {
+  if (EXAM_LOCAL || (!renew && xUrls[test]?.until > Date.now())) return;
+  const names = ["listening.mp3", ...paper.parts.flatMap(p => p.groups.map(g => g.image)).filter(Boolean)];
+  const { data, error } = await toeicBucket().createSignedUrls(names.map(n => `exam${test}/${n}`), 24 * 3600);
+  if (error || data.some(f => !f.signedUrl)) throw error || new Error();
+  // Ký lại sớm 11 giờ: đủ cho bài dài nhất (hai phần, mỗi phần 300 phút)
+  xUrls[test] = { until: Date.now() + 13 * 3600e3, files: Object.fromEntries(names.map((n, i) => [n, data[i].signedUrl])) };
+}
 async function examJson(test, name) {
   const key = `${test}/${name}`;
   if (!examCache[key]) {
-    const res = await fetch(examFile(name, test));
-    if (!res.ok) throw new Error();
-    examCache[key] = await res.json();
+    if (EXAM_LOCAL) {
+      const res = await fetch(examFile(name, test));
+      if (!res.ok) throw new Error();
+      examCache[key] = await res.json();
+    } else examCache[key] = await bucketJson(`exam${test}/${name}`);
   }
   return examCache[key];
 }
@@ -61,8 +72,17 @@ const examPath = (test, parts) => `/ets2027/${test}/${parts.length === 7 ? "full
 const partsName = (parts) => parts.length === 7 ? "Full test" : parts.length === 1 ? `Part ${parts[0]}` : `Parts ${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
 const examName = (run) => `Test ${run.test} · ${partsName(run.parts)}`;
 
+let xLoading = 0;
 async function loadPaper(test) {
-  try { xPaper = await examJson(test, "exam.json"); xTest = test; return true; } catch {
+  const mine = ++xLoading; // bấm nhanh qua đề khác: chỉ mở đề bấm sau cùng
+  try {
+    const paper = await examJson(test, "exam.json");
+    await signExam(test, paper);
+    if (mine !== xLoading) return false;
+    xPaper = paper; xTest = test;
+    return true;
+  } catch {
+    if (mine !== xLoading) return false;
     $("exam-msg").textContent = "Could not load this test. Reload the page to try again.";
     return false;
   }
@@ -79,7 +99,11 @@ async function route() {
   if (parts.length && saved?.test === t && String(saved.parts) === String(parts) && await loadPaper(t)) { xRun = saved; return runExam(); }
   return openExam(t, parts);
 }
-const startPage = route;
+async function startPage() {
+  await findExamTests();
+  xTest = EXAM_TESTS[0] || null;
+  await route();
+}
 
 /* ---------- Chọn đề, tích các Part, chỉnh thời gian, chọn cách nghe ---------- */
 function usualMinutes(part) {
@@ -328,14 +352,18 @@ xAudio.addEventListener("pause", () => {
   if (onceRunning() && !$("view-exam-run").hidden && !xAudio.ended) $("exam-play").hidden = false;
 });
 xAudio.addEventListener("playing", () => { if (onceRunning()) $("exam-play").hidden = true; });
-xAudio.addEventListener("error", () => {
+xAudio.addEventListener("error", async () => {
   if (!onceRunning()) {
     if (!xClip) return;
     xClip.querySelector(".exam-player-time").textContent = "Could not load. Press Play to try again.";
     xAudio.removeAttribute("src"); xClip = null;
+    signExam(xTest, xPaper, true).catch(() => {}); // địa chỉ có thể đã hết hạn
     return;
   }
   // Tải lại từ chỗ đang nghe khi bấm nút
+  const run = xRun;
+  await signExam(xTest, xPaper, true).catch(() => {});
+  if (xRun !== run || !onceRunning()) return;
   $("exam-play").hidden = false;
   xAudio.src = examFile("listening.mp3");
   xAudio.currentTime = xRun.pos;
@@ -441,7 +469,7 @@ async function finishExam(timeUp) {
   $("exam-submit").hidden = true;
   let key;
   try { key = await examJson(run.test, "answers.json"); } catch {
-    await showModal({ title: "Could not check your answers", html: "Your answers are saved. Check that the app is running, then press Continue on the test page.", okText: "OK", alert: true });
+    await showModal({ title: "Could not check your answers", html: "Your answers are saved. Check your connection, then press Continue on the test page.", okText: "OK", alert: true });
     return openExam();
   }
   xKey = key;
