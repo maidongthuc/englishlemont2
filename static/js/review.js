@@ -18,6 +18,7 @@ async function toggleReview(it) {
 
 function openReview() {
   currentArea = null;
+  setPath("/vocabulary/review");
   showView("review");
   $("review-msg").textContent = "";
   document.title = "Review · My English Notebooks";

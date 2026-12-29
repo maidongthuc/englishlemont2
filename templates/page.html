@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light">
-<title>LemonT English</title>
+<title>{{ title }}</title>
 <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
 <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='favicon-32.png') }}">
 <link rel="apple-touch-icon" href="{{ url_for('static', filename='apple-touch-icon.png') }}">
@@ -12,6 +12,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Fraunces:opsz,wght@9..144,600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{{ asset('css/app.css') }}">
 <link rel="stylesheet" href="{{ asset('css/toeic.css') }}">
+<link rel="stylesheet" href="{{ asset('css/exam.css') }}">
 <link rel="stylesheet" href="{{ asset('css/landing.css') }}">
 <script>
   // Values from the server that the scripts below need
@@ -22,31 +23,21 @@
     whisperAvailable: {{ whisper_available | tojson }},
     preview: {{ preview | tojson }},
     toeicTests: {{ toeic_tests | tojson }},
+    examTests: {{ exam_tests | tojson }},
   };
 </script>
 <!-- Order matters: each script uses what the earlier ones define -->
-<script src="{{ asset('js/core.js') }}" defer></script>
-<script src="{{ asset('js/auth.js') }}" defer></script>
-<script src="{{ asset('js/data.js') }}" defer></script>
-<script src="{{ asset('js/dashboard.js') }}" defer></script>
-<script src="{{ asset('js/notebook.js') }}" defer></script>
-<script src="{{ asset('js/csv.js') }}" defer></script>
-<script src="{{ asset('js/learn.js') }}" defer></script>
-<script src="{{ asset('js/review.js') }}" defer></script>
-<script src="{{ asset('js/speech.js') }}" defer></script>
-<script src="{{ asset('js/toeic.js') }}" defer></script>
-<script src="{{ asset('js/main.js') }}" defer></script>
+{% for name in ["core", "auth"] + scripts + ["main"] -%}
+<script src="{{ asset('js/' ~ name ~ '.js') }}" defer></script>
+{% endfor -%}
 </head>
 <body>
 {% include 'partials/landing.html' %}
 <main>
 
   {% include 'partials/userbar.html' %}
-  {% include 'partials/dashboard.html' %}
-  {% include 'partials/toeic.html' %}
-  {% include 'partials/notebook.html' %}
-  {% include 'partials/review.html' %}
-  {% include 'partials/learn.html' %}
+  {% for name in partials %}{% include 'partials/' ~ name ~ '.html' %}
+  {% endfor %}
 </main>
 
 {% include 'partials/modal.html' %}

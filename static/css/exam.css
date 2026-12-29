@@ -1,0 +1,76 @@
+/* ---------- ETS 2027 ---------- */
+.choice-exam { background: #fde3d3; }
+.exam-setup { margin-top: 12px; }
+.exam-resume { margin-bottom: 20px; }
+.exam-resume p { margin: 0 0 12px; }
+#exam-title { margin-bottom: 14px; }
+.exam-bar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0 0 18px; padding: 10px 16px; background: var(--paper); border: 2px solid var(--ink); border-radius: 10px; box-shadow: 4px 4px 0 var(--ink); }
+.exam-bar .btn { padding: 5px 18px; }
+.exam-bar #exam-submit { margin-left: auto; }
+.exam-clock { font-size: 1.35rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.exam-clock.low { color: var(--danger); }
+#exam-result { margin-bottom: 26px; }
+#exam-map summary { cursor: pointer; }
+#exam-map[open] { flex-basis: 100%; order: 9; }
+.exam-palette { max-height: 45vh; overflow: auto; margin-top: 8px; }
+.exam-pal-row { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin-bottom: 8px; }
+.exam-pal-row > b { flex-basis: 100%; }
+.pal { min-width: 42px; padding: 3px 4px; font: inherit; font-size: .85rem; color: var(--ink); background: var(--paper); border: 1.5px solid var(--rule); border-radius: 6px; cursor: pointer; }
+.pal.answered { background: var(--highlight); border-color: var(--ink); }
+.pal.right { background: #e6f5ec; border-color: #2e7d4f; }
+.pal.wrong { background: #fdecea; border-color: var(--danger); }
+.exam-part { margin-bottom: 26px; }
+.exam-part h2 { font-family: "Fraunces", Georgia, serif; margin: 4px 0; }
+.exam-part h3 { margin: 0 0 10px; font-size: 1.05rem; }
+.exam-group { padding: 18px 0; border-top: 1px solid var(--rule); scroll-margin-top: 130px; }
+.exam-group.playing { box-shadow: -14px 0 0 -8px var(--highlight); }
+.exam-q { min-width: 0; margin: 0 0 20px; padding: 0; border: 0; scroll-margin-top: 130px; }
+.exam-q:last-child { margin-bottom: 0; }
+.exam-q legend { padding: 0; margin-bottom: 6px; overflow-wrap: anywhere; }
+.exam-q legend .status { margin: 0 0 0 6px; }
+.exam-option { display: flex; gap: 10px; align-items: flex-start; margin: 0; padding: 5px 8px; font-size: 1rem; color: var(--ink); border-radius: 8px; cursor: pointer; overflow-wrap: anywhere; }
+.exam-option:hover { background: var(--page); }
+.exam-option input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.exam-letter { flex: none; display: grid; place-items: center; width: 27px; height: 27px; border: 1.5px solid var(--ink); border-radius: 50%; font-size: .9rem; font-weight: 700; }
+.exam-option input:checked + .exam-letter { background: var(--ink); color: var(--paper); }
+.exam-option input:focus-visible + .exam-letter { outline: 3px solid #4a7bd1; outline-offset: 2px; }
+.exam-option.right { background: #e6f5ec; }
+.exam-option.wrong { background: #fdecea; }
+.letters-only .exam-options { display: flex; gap: 8px; }
+.exam-doc { margin: 0 0 16px; padding: 14px 18px; border: 1.5px solid var(--ink); border-radius: 6px; overflow-wrap: anywhere; }
+.exam-doc h4 { margin: 0 0 10px; text-align: center; font-size: 1.1rem; }
+.exam-doc p { margin: 0 0 10px; white-space: pre-line; }
+.exam-doc .doc-head { padding-bottom: 10px; border-bottom: 1px solid var(--rule); font-size: .97rem; }
+.exam-doc .chat-time { color: var(--muted); font-size: .9rem; }
+.blank { white-space: nowrap; }
+.table-wrap { overflow-x: auto; margin-bottom: 10px; }
+.table-wrap table, .exam-score-table { border-collapse: collapse; }
+.table-wrap td, .table-wrap th { padding: 5px 10px; border: 1px solid var(--ink); text-align: left; vertical-align: top; }
+.exam-graphic { max-width: 440px; margin: 0 0 16px; }
+.exam-why { margin: 8px 0 0; padding: 8px 12px; background: var(--page); border-radius: 8px; font-size: .95rem; }
+.exam-why summary { cursor: pointer; font-weight: 700; }
+.exam-why p { margin: 6px 0; }
+.exam-vi { display: block; color: var(--muted); font-size: .93rem; }
+.exam-score-table { margin-bottom: 16px; }
+.exam-score-table th, .exam-score-table td { padding: 4px 22px 4px 0; text-align: left; border-bottom: 1px solid var(--rule); }
+@media (max-width: 640px) { .exam-part, #exam-result { padding: 16px 14px; } .exam-part::before, #exam-result::before { display: none; } .exam-bar { gap: 6px 12px; padding: 8px 10px; } }
+.exam-options-box { min-width: 0; margin: 0 0 20px; padding: 0; border: 0; }
+.exam-options-box legend { padding: 0; margin-bottom: 8px; font-family: "Fraunces", Georgia, serif; font-size: 1.3rem; }
+.exam-pick { display: flex; gap: 10px; align-items: baseline; margin: 0 0 8px; font-size: 1rem; color: var(--ink); cursor: pointer; }
+.exam-pick input { flex: none; width: 18px; height: 18px; accent-color: var(--ink); transform: translateY(3px); }
+.exam-time { margin-bottom: 14px; }
+.exam-time input { width: 90px; padding: 6px 8px; font: inherit; font-size: 1.2rem; font-weight: 700; text-align: center; color: var(--ink); background: var(--paper); border: 2px solid var(--ink); border-radius: 8px; }
+.exam-picks { margin-bottom: 10px; }
+.exam-picks [aria-pressed="true"] { background: var(--highlight); border-color: var(--ink); font-weight: 700; }
+.exam-part-pick { display: flex; gap: 14px; align-items: center; margin: 0; padding: 10px 8px; font-size: 1.05rem; color: var(--ink); border-bottom: 1px solid var(--rule); cursor: pointer; }
+.exam-part-pick:hover { background: var(--page); }
+.exam-part-pick:has(:checked) { background: #fff3c4; }
+.exam-part-pick input { flex: none; width: 22px; height: 22px; accent-color: var(--ink); }
+#exam-start:disabled { opacity: .5; cursor: default; }
+.exam-note { margin: 0 0 10px; color: var(--muted); }
+.exam-player { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 0 0 14px; padding: 10px 12px; background: var(--page); border: 1.5px solid var(--rule); border-radius: 10px; }
+.exam-player.on { border-color: var(--ink); }
+.exam-player .btn { min-width: 112px; padding: 5px 16px; }
+.exam-player input { flex: 1 1 160px; min-width: 0; accent-color: var(--ink); }
+.exam-player-time { font-size: .9rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.exam-player [aria-pressed="true"] { background: var(--highlight); border-color: var(--ink); font-weight: 700; }

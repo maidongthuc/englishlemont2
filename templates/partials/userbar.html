@@ -1,9 +1,14 @@
 <!-- ===== Signed-in bar ===== -->
 <div class="userbar" id="userbar" hidden>
-  <button type="button" class="brand brand-btn" id="go-home" aria-label="LemonT English, home">
+  <a class="brand brand-btn" href="/" aria-label="LemonT English, home">
     <img src="{{ url_for('static', filename='favicon.svg') }}" alt="" width="34" height="34">
     <span>LemonT English</span>
-  </button>
+  </a>
+  <nav class="pages" aria-label="Pages">
+    {%- for name, url in [("TOEIC Listening", "/toeic"), ("ETS 2027", "/ets2027"), ("Vocabulary", "/vocabulary")] %}
+    <a href="{{ url }}"{% if page == url[1:] %} aria-current="page"{% endif %}>{{ name }}</a>
+    {%- endfor %}
+  </nav>
   <span class="user">
     <img id="user-avatar" alt="" width="28" height="28" referrerpolicy="no-referrer" hidden>
     <span id="user-name"></span>

@@ -2,6 +2,7 @@
 /* ---------- Trong sổ tay ---------- */
 function openBook(id) {
   currentBook = id; openId = null; editingId = null;
+  setPath(bookPath(id));
   $("csv-msg").textContent = "";
   stopRename();
   $("form").reset(); $("search").value = "";

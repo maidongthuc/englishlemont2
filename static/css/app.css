@@ -53,6 +53,7 @@ input[type="text"]:focus { border-bottom-color: var(--ink); }
   font: inherit; font-weight: 700; color: var(--ink); background: none; border: 0;
   padding: 4px 0; margin-bottom: 14px; cursor: pointer;
 }
+a.back { display: inline-block; text-decoration: none; }
 .back:hover { text-decoration: underline; }
 :focus-visible { outline: 3px solid #4a7bd1; outline-offset: 2px; }
 .msg { min-height: 1.4em; margin: 8px 0 0; color: var(--muted); }
@@ -97,6 +98,8 @@ a.icon-btn { text-decoration: none; }
   font: inherit; color: var(--ink); text-align: left; cursor: pointer;
   transition: transform .12s, box-shadow .12s;
 }
+a.choice { text-decoration: none; }
+a.choice:not([href]) { opacity: .6; pointer-events: none; }
 .choice:hover { transform: translate(-2px,-2px); box-shadow: 8px 8px 0 var(--ink); }
 .choice:active { transform: translate(4px,4px); box-shadow: 2px 2px 0 var(--ink); }
 .choice-library { background: #fff3c4; }

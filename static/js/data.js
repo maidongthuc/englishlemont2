@@ -49,3 +49,14 @@ async function saveData() {
 async function persist() {
   await saveData();
 }
+
+function showLoadError() {
+  showModal({ title: "Could not load your data", html: `${esc(loadError || "Your notebooks could not be loaded.")} Nothing will be saved. Reload the page to try again.`, okText: "OK", alert: true });
+}
+
+// "36 notebooks · 338 sentences"
+function areaCount(list) {
+  const ids = new Set(list.map(b => b.id));
+  const n = items.filter(it => ids.has(it.notebookId)).length;
+  return `${list.length} ${list.length === 1 ? "notebook" : "notebooks"} · ${n} ${n === 1 ? "sentence" : "sentences"}`;
+}

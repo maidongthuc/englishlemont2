@@ -1,12 +1,9 @@
 // TOEIC Listening: choose test and part, then dictation sentence by sentence with the real recordings.
-// Uses isCorrect, squash, maskWords, maskHtml, isLetter and playCorrect from learn.js.
+// Uses isCorrect, squash, maskWords, maskHtml, isLetter and playCorrect from text.js, and the files from toeic-files.js.
 // Files come from the private "toeic" bucket in Supabase, or from toeic_data/ in the preview on this computer.
 // Progress is one row per sentence in toeic_progress, with a copy in this browser: {"<sentence id>": "done" | "fixed" | "wrong"}
 // done: right on the first try; fixed: wrong first, right later; wrong: still has to be typed correctly
 /* ---------- Dữ liệu và tiến độ ---------- */
-const TOEIC_LOCAL = (window.APP_CONFIG.toeicTests || []).length > 0;
-let TOEIC_TESTS = window.APP_CONFIG.toeicTests || [];
-let toeicOnline = false; // đã đăng nhập: lưu tiến độ vào Supabase
 const PART_NOTES = {
   1: "Look at the picture and type the four sentences you hear.",
   2: "Type the question, then its three responses.",
@@ -14,28 +11,9 @@ const PART_NOTES = {
   4: "Type each talk sentence by sentence.",
 };
 const WHO = { Q: "Question", A: "Response A", B: "Response B", C: "Response C", D: "Response D" };
-let toeicUser = "preview";
 const toeicCache = {};
-let tTest = TOEIC_TESTS[0] || null, tPart = null, tSet = null;
+let tTest = null, tPart = null, tSet = null;
 let tLines = [], tQueue = [], tIndex = 0, tDone = 0, tWrong = [], tAnswered = false, tHinted = new Set(), tTimer = null;
-
-const toeicBucket = () => sb.storage.from("toeic");
-async function toeicJson(path) {
-  if (TOEIC_LOCAL) {
-    const res = await fetch(`/toeic/${path.replace("test", "")}`);
-    if (!res.ok) throw new Error();
-    return res.json();
-  }
-  const { data, error } = await toeicBucket().download(path);
-  if (error) throw error;
-  return JSON.parse(await data.text());
-}
-// tests.json do công cụ tải lên tạo ra, ví dụ [1, 2]; chưa có thì mục TOEIC hiện "Coming soon"
-async function findToeicTests() {
-  if (TOEIC_LOCAL || !toeicOnline) return;
-  try { TOEIC_TESTS = await toeicJson("tests.json"); } catch { TOEIC_TESTS = []; }
-  tTest = TOEIC_TESTS[0] || null;
-}
 
 // Link tạm (6 giờ) cho các file riêng tư, xin một lần cho cả Part
 const tUrls = new Map(); // "test1/abc.mp3" -> {url, until}
@@ -51,7 +29,7 @@ async function signFiles(names) {
 const filesOf = (sets) => sets.flatMap(s => [s.audio, s.image, ...s.lines.map(l => l.audio)]).filter(Boolean);
 
 async function loadToeicProgress(test) {
-  if (!toeicOnline) return;
+  if (!signedIn) return;
   const { data, error } = await sb.from("toeic_progress").select("line_id,state").like("line_id", `t${test}p%`);
   if (error) throw error;
   saveToeicCopy(p => {
@@ -59,7 +37,7 @@ async function loadToeicProgress(test) {
     for (const r of data) p[r.line_id] = r.state;
   });
 }
-const toeicKey = () => `toeic:${toeicUser}`;
+const toeicKey = () => `toeic:${userId}`;
 let tProgress = null;
 function toeicProgress() {
   if (!tProgress) { try { tProgress = JSON.parse(localStorage.getItem(toeicKey())) || {}; } catch { tProgress = {}; } }
@@ -71,7 +49,7 @@ function saveToeicCopy(change) {
 }
 async function saveLine(id, state) {
   saveToeicCopy(p => { p[id] = state; });
-  if (!toeicOnline) return;
+  if (!signedIn) return;
   const { error } = await sb.from("toeic_progress").upsert({ line_id: id, state }, { onConflict: "user_id,line_id" });
   $("toeic-save-msg").textContent = error ? "Your last answer was not saved. Check your connection." : "";
 }
@@ -81,13 +59,7 @@ function tally(lines) {
   const p = toeicProgress();
   return { all: lines.length, tried: lines.filter(l => isFinished(p[l.id])).length, right: lines.filter(l => p[l.id] === "done").length };
 }
-const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
-const fileUrl = (name) => TOEIC_LOCAL ? `/toeic/${tTest}/${name}` : tUrls.get(`test${tTest}/${name}`)?.url || "";
-
-function renderToeicCount() {
-  $("toeic-count").textContent = TOEIC_TESTS.length ? `${plural(TOEIC_TESTS.length, "test")} ready` : "Coming soon";
-  $("go-toeic").disabled = !TOEIC_TESTS.length;
-}
+const fileUrl = (name) => TOEIC_LOCAL ? `/files/toeic/${tTest}/${name}` : tUrls.get(`test${tTest}/${name}`)?.url || "";
 
 /* ---------- Phát audio ---------- */
 const tAudio = new Audio();
@@ -100,8 +72,35 @@ function playFile(name, rate = 1) {
 function stopToeic() { clearTimeout(tTimer); tAudio.pause(); }
 
 /* ---------- Chọn đề, chọn Part ---------- */
-async function openToeic(test = tTest) {
+async function loadToeicTest(test) {
+  if (toeicCache[test]) return;
+  const [data] = await Promise.all([toeicJson(`test${test}/index.json`), loadToeicProgress(test)]);
+  toeicCache[test] = data;
+}
+const partPath = () => `/toeic/${tTest}/part-${tPart.part}`;
+// /toeic, /toeic/1, /toeic/1/part-3 hoặc /toeic/1/part-3/<bài>
+async function route() {
   stopToeic();
+  const [test, part, set] = pathParts(), t = Number(test);
+  if (!TOEIC_TESTS.includes(t)) return openToeic();
+  if (part) {
+    try { await loadToeicTest(t); } catch { return openToeic(t); }
+    const p = toeicCache[t].parts.find(x => `part-${x.part}` === part), s = p?.sets.find(x => x.id === set);
+    if (p) {
+      tTest = t; tPart = p;
+      return s ? startSet(s) : openPart(p);
+    }
+  }
+  return openToeic(t);
+}
+async function startPage() {
+  await findToeicTests();
+  await route();
+}
+
+async function openToeic(test = tTest || TOEIC_TESTS[0]) {
+  stopToeic();
+  setPath(test ? `/toeic/${test}` : "/toeic");
   document.title = "TOEIC Listening · LemonT English";
   showView("toeic");
   $("toeic-msg").textContent = "";
@@ -109,11 +108,11 @@ async function openToeic(test = tTest) {
     const ready = TOEIC_TESTS.includes(n);
     return `<button type="button" class="test-tab" data-test="${n}" aria-pressed="${n === test}" ${ready ? "" : 'disabled title="Coming soon"'}>Test ${n}</button>`;
   }).join("");
+  if (!test) { $("toeic-msg").textContent = "The recordings are coming soon."; return; }
   if (!toeicCache[test]) {
     $("toeic-parts").innerHTML = "";
     try {
-      const [data] = await Promise.all([toeicJson(`test${test}/index.json`), loadToeicProgress(test)]);
-      toeicCache[test] = data;
+      await loadToeicTest(test);
     } catch {
       $("toeic-msg").textContent = "Could not load this test. Reload the page to try again.";
       return;
@@ -131,8 +130,6 @@ async function openToeic(test = tTest) {
     </button>`;
   }).join("");
 }
-$("go-toeic").addEventListener("click", () => openToeic());
-$("toeic-back").addEventListener("click", showHome);
 $("toeic-tests").addEventListener("click", (e) => {
   const b = e.target.closest("[data-test]");
   if (b) openToeic(Number(b.dataset.test));
@@ -145,6 +142,7 @@ $("toeic-parts").addEventListener("click", (e) => {
 function openPart(part) {
   stopToeic();
   tPart = part;
+  setPath(partPath());
   signFiles(filesOf(part.sets)).catch(() => {}); // xin link trước để bấm vào bài là nghe được ngay
   showView("toeic-part");
   const t = tally(linesOf(part));
@@ -179,7 +177,7 @@ $("toeic-reset").addEventListener("click", async () => {
     okText: "Reset",
   });
   if (!ok) return;
-  if (toeicOnline) {
+  if (signedIn) {
     const { error } = await sb.from("toeic_progress").delete().like("line_id", `t${tTest}p${tPart.part}q%`);
     if (error) {
       showModal({ title: "Could not reset", html: "Your progress was not cleared. Check your connection and try again.", okText: "OK", alert: true });
@@ -198,6 +196,7 @@ async function startSet(set, lines = null) {
     return;
   }
   tSet = set;
+  setPath(`${partPath()}/${set.id}`);
   const p = toeicProgress();
   const pending = set.lines.filter(l => !isFinished(p[l.id]));
   tLines = lines || (pending.length ? pending : set.lines);
@@ -328,7 +327,7 @@ $("toeic-letter").addEventListener("click", () => {
   $("toeic-input").focus();
 });
 $("toeic-hint").addEventListener("click", () => {
-  $("learn-hint-toggle").click(); // cùng một lựa chọn với phần Vocabulary
+  toggleHint(); // cùng một lựa chọn với phần Vocabulary
   renderToeicMask(tAnswered);
   $("toeic-input").focus();
 });

@@ -16,9 +16,10 @@ const signinButtons = document.querySelectorAll(".js-google-signin");
 for (const btn of signinButtons) {
   btn.addEventListener("click", async () => {
     $("login-msg").textContent = "";
+    try { sessionStorage.setItem("afterSignin", location.pathname); } catch {}
     const { error } = await sb.auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo: location.origin + location.pathname },
+      options: { redirectTo: `${location.origin}/` },
     });
     if (error) $("login-msg").textContent = `Could not sign in: ${error.message}`;
   });

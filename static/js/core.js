@@ -61,3 +61,18 @@ function bookStatus(list) {
   if (slots.some(Boolean)) return { cls: "doing", text: "In progress" };
   return { cls: "todo", text: "Not started" };
 }
+
+/* ---------- Trang và màn hình ---------- */
+// Home, TOEIC Listening, ETS 2027 and Vocabulary are separate pages. Inside a page, each screen has its own address
+// (/ets2027/1/part-3), so Back, reload and links work. Every page defines startPage(), and route() to open the current address.
+function showView(name) {
+  for (const s of document.querySelectorAll("main > section")) s.hidden = s.id !== `view-${name}`;
+  window.scrollTo(0, 0);
+}
+function setPath(path) { if (location.pathname !== path) history.pushState(null, "", path); }
+const pathParts = () => location.pathname.split("/").slice(2).filter(Boolean).map(decodeURIComponent);
+window.addEventListener("popstate", () => { if (typeof route === "function" && pageReady) route(); });
+let pageReady = false;
+let userId = "preview";   // tên ngăn lưu trong trình duyệt này
+let signedIn = false;     // đã đăng nhập: lưu tiến độ vào Supabase
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;

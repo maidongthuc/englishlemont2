@@ -1,6 +1,10 @@
 /* ---------- Home ---------- */
 .choice-toeic { background: #e3f4ea; }
-.brand-btn { background: none; border: 0; padding: 0; cursor: pointer; }
+.brand-btn { text-decoration: none; }
+.pages { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.pages a { color: var(--ink); text-decoration: none; padding: 2px 0; border-bottom: 3px solid transparent; }
+.pages a:hover { border-color: var(--rule); }
+.pages a[aria-current] { font-weight: 700; border-color: var(--highlight); }
 .userbar .brand-btn img { border: 0; border-radius: 0; }
 .userbar .user { margin-left: auto; }
 

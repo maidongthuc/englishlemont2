@@ -1,33 +1,25 @@
-// Dashboard: home (TOEIC Listening or Vocabulary), then in Vocabulary the Library or My notebooks and that area's shelf
-/* ---------- Màn hình chính ---------- */
-const VIEWS = ["home", "vocab", "shelf", "book", "review", "learn", "toeic", "toeic-part", "toeic-practice"];
-function showView(name) {
-  for (const v of VIEWS) $(`view-${v}`).hidden = v !== name;
-  window.scrollTo(0, 0);
-}
-function showHome() {
-  currentArea = null;
-  document.title = "LemonT English";
-  $("vocab-count").textContent = areaCount(books);
-  renderToeicCount();
-  showView("home");
-}
-// Đang học dở thì dừng tiếng và ghi âm trước khi về màn hình chính
-$("go-home").addEventListener("click", () => {
-  clearTimeout(sayTimer);
-  if (synth) synth.cancel();
-  stopRecording(true);
-  stopToeic();
-  currentBook = null;
-  showHome();
-});
-$("go-vocab").addEventListener("click", () => showVocab());
-$("vocab-back").addEventListener("click", showHome);
-
+// Vocabulary page: the Library, My notebooks or Review, and each area's shelf
 /* ---------- Chọn khu: Library hoặc My notebooks ---------- */
 let currentArea = null; // "library" | "mine" | null (đang ở màn hình chọn)
 
+const bookPath = (id) => `/vocabulary/book/${encodeURIComponent(id)}`;
+// /vocabulary, /vocabulary/library, /vocabulary/mine, /vocabulary/review hoặc /vocabulary/book/<id>
+function route() {
+  stopSounds();
+  const [where, id] = pathParts();
+  if (where === "library" || where === "mine") openArea(where);
+  else if (where === "review") openReview();
+  else if (where === "book" && books.some(b => b.id === id)) openBook(id);
+  else showVocab();
+}
+async function startPage() {
+  await loadData();
+  if (loadFailed) showLoadError();
+  route();
+}
+
 function showVocab() {
+  setPath("/vocabulary");
   currentArea = null;
   showView("vocab");
   document.title = "My English Notebooks";
@@ -36,6 +28,7 @@ function showVocab() {
 
 function openArea(area) {
   currentArea = area;
+  setPath(`/vocabulary/${area}`);
   $("area-library").hidden = area !== "library";
   $("area-mine").hidden = area !== "mine";
   $("book-msg").textContent = ""; $("lib-msg").textContent = "";
@@ -46,13 +39,6 @@ function openArea(area) {
 $("go-library").addEventListener("click", () => openArea("library"));
 $("go-mine").addEventListener("click", () => openArea("mine"));
 $("shelf-back").addEventListener("click", showVocab);
-
-// "36 notebooks · 338 sentences"
-function areaCount(list) {
-  const ids = new Set(list.map(b => b.id));
-  const n = items.filter(it => ids.has(it.notebookId)).length;
-  return `${list.length} ${list.length === 1 ? "notebook" : "notebooks"} · ${n} ${n === 1 ? "sentence" : "sentences"}`;
-}
 
 /* ---------- Giá sổ tay ---------- */
 function renderShelf() {

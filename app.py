@@ -31,6 +31,13 @@ def toeic_tests():
     return [n for n in range(1, 11) if os.path.isfile(os.path.join(TOEIC_DIR, f"test{n}", "index.json"))]
 
 
+def exam_tests():
+    # Timed ETS 2027 tests made by tools/exam_build.py: like the lessons above, only in the preview on this computer
+    if not LOCAL_PREVIEW or not os.path.isdir(TOEIC_DIR):
+        return []
+    return [n for n in range(1, 11) if os.path.isfile(os.path.join(TOEIC_DIR, f"exam{n}", "exam.json"))]
+
+
 # Accents for English come from different Google domains (tld)
 ALLOWED_LANGS = {"en", "vi"}
 ALLOWED_TLDS = {"com", "co.uk", "com.au", "co.in", "ca"}
@@ -155,11 +162,18 @@ def api_data():
         return jsonify(error=str(e)), e.status
 
 
-@app.route("/toeic/<int:test>/<name>")
+@app.route("/files/toeic/<int:test>/<name>")
 def toeic_file(test, name):
     if test not in toeic_tests():
         abort(404)
     return send_from_directory(os.path.join(TOEIC_DIR, f"test{test}"), name)
+
+
+@app.route("/files/exam/<int:test>/<name>")
+def exam_file(test, name):
+    if test not in exam_tests():
+        abort(404)
+    return send_from_directory(os.path.join(TOEIC_DIR, f"exam{test}"), name)
 
 
 @app.context_processor
@@ -174,10 +188,25 @@ def static_assets():
     return {"asset": asset}
 
 
-@app.route("/")
-def index():
+# Each page loads only its own parts (templates/partials) and scripts (static/js, between core + auth and main)
+PAGES = {
+    "home": ("LemonT English", ["home"], ["data", "toeic-files", "home"]),
+    "toeic": ("TOEIC Listening · LemonT English", ["toeic"], ["text", "toeic-files", "toeic"]),
+    "ets2027": ("ETS 2027 · LemonT English", ["exam"], ["exam"]),
+    "vocabulary": ("My English Notebooks", ["dashboard", "notebook", "review", "learn"],
+                   ["data", "text", "dashboard", "notebook", "csv", "learn", "review", "speech"]),
+}
+
+
+@app.route("/", defaults={"page": "home"})
+@app.route("/<any(toeic, ets2027, vocabulary):page>")
+@app.route("/<any(toeic, ets2027, vocabulary):page>/<path:screen>")
+def show_page(page, screen=None):
+    # screen, e.g. 1/part-3, is read by the page's own route() in the browser
+    title, partials, scripts = PAGES[page]
     return render_template(
-        "index.html",
+        "page.html",
+        page=page, title=title, partials=partials, scripts=scripts,
         # Without faster-whisper (e.g. on Vercel) the page uses the browser's own speech recognition instead
         whisper_available=importlib.util.find_spec("faster_whisper") is not None,
         # Google sign-in runs in the browser with Supabase's library
@@ -187,6 +216,7 @@ def index():
         # No database: the preview opens without sign-in
         preview=LOCAL_PREVIEW and bool(config_error()),
         toeic_tests=toeic_tests(),
+        exam_tests=exam_tests(),
     )
 
 

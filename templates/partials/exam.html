@@ -1,0 +1,81 @@
+<!-- ===== ETS 2027: choose a test, then the full test or one part ===== -->
+<section id="view-exam" hidden>
+  <a class="back" href="/">‹ Home</a>
+  <h1><span class="hl">ETS 2027</span></h1>
+  <p class="intro">Choose a test. Tick the parts you want, set the time, then start.</p>
+  <div class="sheet exam-resume" id="exam-resume" hidden>
+    <p id="exam-resume-text"></p>
+    <div class="row">
+      <button type="button" class="btn" id="exam-resume-go">Continue</button>
+      <button type="button" class="icon-btn danger" id="exam-resume-drop">Delete it</button>
+    </div>
+  </div>
+  <div class="test-tabs" id="exam-tests" role="group" aria-label="Test"></div>
+  <p class="msg error" id="exam-msg" role="status"></p>
+  <form class="sheet exam-setup" id="exam-setup" autocomplete="off" novalidate hidden>
+    <fieldset class="exam-options-box">
+      <legend>Parts</legend>
+      <div class="row exam-picks">
+        <button type="button" class="icon-btn" data-pick="1234567">Full test</button>
+        <button type="button" class="icon-btn" data-pick="1234">Listening</button>
+        <button type="button" class="icon-btn" data-pick="567">Reading</button>
+        <span class="exam-vi" id="exam-full-result"></span>
+      </div>
+      <div id="exam-choices"></div>
+    </fieldset>
+    <fieldset class="exam-options-box" id="exam-listening-choice">
+      <legend>How to listen</legend>
+      <label class="exam-pick"><input type="radio" name="exam-once" value="0" checked> <span><b>A player on every question.</b> Play, replay, slow down, move back and forth.</span></label>
+      <label class="exam-pick"><input type="radio" name="exam-once" value="1"> <span><b>Like the real test.</b> The recording plays once from start to end.</span></label>
+    </fieldset>
+    <fieldset class="exam-options-box" id="exam-time-choice">
+      <legend>Time</legend>
+      <p class="exam-note" id="exam-once-note">Listening takes as long as the recording.</p>
+      <div class="exam-time" id="exam-time-listening">
+        <label for="exam-min-listening">Listening (minutes)</label>
+        <div class="row">
+          <button type="button" class="icon-btn" data-step="-5" aria-label="5 minutes less">−5</button>
+          <input type="number" id="exam-min-listening" min="1" max="300" step="1" inputmode="numeric">
+          <button type="button" class="icon-btn" data-step="5" aria-label="5 minutes more">+5</button>
+          <button type="button" class="icon-btn" data-usual id="exam-usual-listening"></button>
+        </div>
+      </div>
+      <div class="exam-time" id="exam-time-reading">
+        <label for="exam-min-reading">Reading (minutes)</label>
+        <div class="row">
+          <button type="button" class="icon-btn" data-step="-5" aria-label="5 minutes less">−5</button>
+          <input type="number" id="exam-min-reading" min="1" max="300" step="1" inputmode="numeric">
+          <button type="button" class="icon-btn" data-step="5" aria-label="5 minutes more">+5</button>
+          <button type="button" class="icon-btn" data-usual id="exam-usual-reading"></button>
+        </div>
+      </div>
+      <label class="exam-pick" id="exam-nolimit-box"><input type="checkbox" id="exam-nolimit"> <span>No time limit</span></label>
+    </fieldset>
+    <p class="msg error" id="exam-setup-msg" role="alert"></p>
+    <div class="row">
+      <button type="submit" class="btn" id="exam-start">Start</button>
+      <span class="exam-note" id="exam-start-note"></span>
+    </div>
+  </form>
+</section>
+
+<!-- ===== ETS 2027: the paper, then its result ===== -->
+<section id="view-exam-run" hidden>
+  <button class="back" id="exam-leave"></button>
+  <h1 class="toeic-h1" id="exam-title"></h1>
+  <div class="exam-bar" id="exam-bar">
+    <b id="exam-stage"></b>
+    <span class="exam-clock" id="exam-clock" role="timer" aria-label="Time left"></span>
+    <span id="exam-answered"></span>
+    <button type="button" class="icon-btn" id="exam-now" hidden></button>
+    <button type="button" class="btn" id="exam-play" hidden>▶ Continue the recording</button>
+    <details id="exam-map"><summary>All questions</summary><div class="exam-palette" id="exam-palette"></div></details>
+    <button type="button" class="btn" id="exam-submit">Submit</button>
+  </div>
+  <div class="sheet" id="exam-result" hidden>
+    <p class="prompt" id="exam-score" role="status"></p>
+    <table class="exam-score-table" id="exam-score-table"></table>
+    <div class="exam-palette" id="exam-review-map"></div>
+  </div>
+  <div id="exam-paper"></div>
+</section>
