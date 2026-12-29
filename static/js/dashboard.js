@@ -31,13 +31,15 @@ const AREA_NAMES = { library: "Library", mine: "My notebooks" };
 let currentGroup = null; // bộ đang mở trong khu, vd. "a1"; null: đang xem các bộ
 
 // "a1 - lesson 3" -> bộ A1, bài "Lesson 3"; "Youtube - 8000 sentence - lesson 1" -> bộ "Youtube - 8000 sentence".
+// "topic - family" -> bộ Topic, bài "Family" (gạch ngang phải có khoảng trắng hai bên, để "T-shirt" không bị tách).
 // Tên không theo dạng này thì không thuộc bộ nào
 const upperFirst = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 function groupOf(b) {
   const name = (b?.name || "").trim();
   const level = name.match(/^([abc][12])(?![\p{L}\p{N}])[\s\-–—:.|]*(.*)$/iu);
   if (level) return { key: level[1].toLowerCase(), name: level[1].toUpperCase(), lesson: upperFirst(level[2] || name) };
-  const series = name.match(/^(.*[^\s\-–—:.|])[\s\-–—:.|]+((?:lesson|unit|day|chapter|bài)\s*\d.*)$/iu);
+  const series = name.match(/^(.*[^\s\-–—:.|])[\s\-–—:.|]+((?:lesson|unit|day|chapter|bài)\s*\d.*)$/iu)
+    || name.match(/^(.*?\S)\s+[-–—]\s+(\S.*)$/u);
   return series && { key: series[1].toLowerCase(), name: upperFirst(series[1]), lesson: upperFirst(series[2]) };
 }
 // "a1 - lesson 3" hiện là "A1 · Lesson 3"
@@ -90,14 +92,14 @@ function renderShelf() {
     : library ? "Choose a level, then a lesson. Your progress is your own." : "Only you can see these.";
   document.title = `${open ? open.name : AREA_NAMES[currentArea]} · My English Notebooks`;
   $("new-book-box").hidden = library && !isAdmin;
-  $("b-name").placeholder = open ? `${open.name} - Lesson ${open.books.length + 1}` : library ? "A2 - Lesson 1" : "Everyday conversation";
+  $("b-name").placeholder = open ? `${open.name} - ${open.books.some(b => /\d/.test(groupOf(b).lesson)) ? `Lesson ${open.books.length + 1}` : "New lesson"}` : library ? "A2 - Lesson 1" : "Everyday conversation";
 
   $("levels").hidden = !!open || !groups.size;
   $("levels").innerHTML = open ? "" : [...groups.values()].sort((a, b) => byName(a.name, b.name)).map((g, i) => {
     const ids = new Set(g.books.map(b => b.id)), mine = items.filter(it => ids.has(it.notebookId));
     return `
       <button type="button" class="level tint-${["mint", "sky", "peach", "lilac"][i % 4]}" data-group="${esc(g.key)}">
-        <span class="level-name${g.name.length > 4 ? " long" : ""}">${esc(g.name)}</span>
+        <span class="level-name${g.name.length > 8 ? " long" : g.name.length > 3 ? " mid" : ""}">${esc(g.name)}</span>
         ${lemonSlice(...progressOf(mine))}
         <span class="level-text"><b>${plural(g.books.length, "lesson")}</b><span>${countText(mine)}</span></span>
       </button>`;
