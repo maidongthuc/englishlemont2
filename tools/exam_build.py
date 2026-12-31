@@ -1,21 +1,25 @@
-# Builds the timed ETS 2027 practice tests from the files in ../voice. Needs ffmpeg, numpy and scipy, so run it with that project's Python:
-#   ../voice/.venv/bin/python tools/exam_build.py 1 ../voice        # one test; several can run at the same time
+# Builds the timed ETS practice tests from the files in ../voice. Needs ffmpeg, numpy and scipy, so run it with that project's Python:
+#   ../voice/.venv/bin/python tools/exam_build.py 1 ../voice        # ETS 2027; one test, several can run at the same time
+#   ../voice/.venv/bin/python tools/exam_build.py 1 ../voice 2026   # another book: writes toeic_data/2026/exam1/
 # Writes toeic_data/exam1/: exam.json (the paper), answers.json (key and explanations, opened only after submitting),
 # listening.mp3 and the Part 1 pictures. toeic_data/ is not in git; toeic_upload.py sends it to the private bucket in Supabase.
 import json, os, re, subprocess, sys
 import numpy as np
 from scipy.signal import fftconvolve
 
-test, voice = int(sys.argv[1]), os.path.abspath(sys.argv[2])
+test, voice, year = int(sys.argv[1]), os.path.abspath(sys.argv[2]), (sys.argv[3:] or ["2027"])[0]
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-out = os.path.join(root, "toeic_data", f"exam{test}")
+out = os.path.join(root, "toeic_data", "" if year == "2027" else year, f"exam{test}")
 os.makedirs(out, exist_ok=True)
 sys.path.insert(0, os.path.join(voice, "src"))
 from voice.part3 import graphic  # the tables and maps of Parts 3 and 4, as that project draws them
 
 SR = 2000
-folder = next(d for d in os.listdir(f"{voice}/download/ets2027") if "FILE AUDIO" in d)
-source = f"{voice}/download/ets2027/{folder}/Test_{test:02d}_Full_(2026).mp3"
+if year == "2027":
+    folder = next(d for d in os.listdir(f"{voice}/download/ets2027") if "FILE AUDIO" in d)
+    source = f"{voice}/download/ets2027/{folder}/Test_{test:02d}_Full_(2026).mp3"  # the file name says 2026, the book is ETS 2027
+else:
+    source = f"{voice}/documents/drive/Test {test}.mp3"
 clean = lambda s: re.sub(r"\{\d+(?:,\d+)*:|\}", "", s).strip()
 
 
@@ -27,16 +31,28 @@ def load(path):
 full, pos = load(source), 0
 
 
+def match(area, key):
+    # Best place for key in area, and how alike they are (1 = the same sound)
+    n = len(key); total = np.concatenate([[0], np.cumsum(area ** 2)])
+    energy = np.maximum(total[n:] - total[:-n], 1e-3 * n * np.mean(full ** 2))  # complete silence must not look like a match
+    r = fftconvolve(area, key[::-1], "valid") / np.sqrt(energy * np.sum(key ** 2))
+    i = int(r.argmax())
+    return i, r[i]
+
+
 def locate(path):
     # Where this question's own recording sits in the whole one: questions come in order, never far apart
     global pos
-    clip = load(os.path.join(voice, path)); key = clip[:SR * 10]; n = len(key)
-    area = full[pos:pos + SR * 200]
-    total = np.concatenate([[0], np.cumsum(area ** 2)])
-    r = fftconvolve(area, key[::-1], "valid") / (np.sqrt((total[n:] - total[:-n]) * np.sum(key ** 2)) + 1e-9)
-    i = int(r.argmax())
-    if r[i] < .95: raise SystemExit(f"Test {test}: {path} not found in the whole recording ({r[i]:.2f})")
-    start = pos + i; pos = start + len(clip) - SR
+    clip = load(os.path.join(voice, path)); area = full[pos:pos + SR * 200]
+    i, alike = match(area, clip[:SR * 10])
+    if alike < .95:
+        # Cut from another copy of the recording (ETS 2026 Test 1, Part 2): then its middle must be found at the same moment
+        half = len(clip) // 2; j, middle = match(area, clip[half:])
+        if min(alike, middle) < .6 or abs(j - half - i) > SR * .02:
+            raise SystemExit(f"Test {test}: {path} not found in the whole recording ({alike:.2f})")
+    start = pos + i
+    if ends and start / SR - ends[-1][1] > 60: raise SystemExit(f"Test {test}: {path} is too far from the question before it")
+    pos = start + len(clip) - SR
     return round(start / SR, 2), round((start + len(clip)) / SR, 2)
 
 
@@ -50,7 +66,9 @@ def next_speech(after):
 
 parts, answers, ends = [], {}, []
 for p in range(1, 8):
-    d = json.load(open(f"{voice}/de/ets2027_test{test}_part{p}_full.json")); groups = []
+    paper = f"{voice}/de/ets{year}_test{test}_part{p}_full.json"
+    if not os.path.exists(paper): paper = paper.replace("_full", "")  # ETS 2026 Test 1, Parts 1 to 4
+    d = json.load(open(paper)); groups = []
     if p < 5:
         for x in d["questions"] if p < 3 else d["groups"]:
             at, end = locate(x["audio"]); ends.append((p, end))

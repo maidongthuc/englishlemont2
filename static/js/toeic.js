@@ -11,16 +11,19 @@ const PART_NOTES = {
   4: "Type each talk sentence by sentence.",
 };
 const WHO = { Q: "Question", A: "Response A", B: "Response B", C: "Response C", D: "Response D" };
-const toeicCache = {};
+const toeicCache = {}; // {"2026/1": nội dung của đề}
+const bookTest = (test = tTest) => `${etsYear}/${test}`;
+// Mã câu, dùng để lưu tiến độ: ETS 2027 là t1p3q32l0, các bộ khác có thêm năm: y26t1p3q32l0
+const lineIds = (test = tTest) => `${etsYear === 2027 ? "" : `y${etsYear % 100}`}t${test}p`;
 let tTest = null, tPart = null, tSet = null;
 let tLines = [], tQueue = [], tIndex = 0, tDone = 0, tWrong = [], tAnswered = false, tHinted = new Set(), tTimer = null;
 
 // Link tạm (6 giờ) cho các file riêng tư, xin một lần cho cả Part
-const tUrls = new Map(); // "test1/abc.mp3" -> {url, until}
+const tUrls = new Map(); // "test1/abc.mp3" hoặc "2026/test1/abc.mp3" -> {url, until}
 async function signFiles(names) {
   if (TOEIC_LOCAL) return;
   const now = Date.now();
-  const need = names.map(n => `test${tTest}/${n}`).filter(p => !(tUrls.get(p)?.until > now));
+  const need = names.map(n => `${etsFolder()}test${tTest}/${n}`).filter(p => !(tUrls.get(p)?.until > now));
   if (!need.length) return;
   const { data, error } = await toeicBucket().createSignedUrls(need, 6 * 3600);
   if (error) throw error;
@@ -30,10 +33,11 @@ const filesOf = (sets) => sets.flatMap(s => [s.audio, s.image, ...s.lines.map(l 
 
 async function loadToeicProgress(test) {
   if (!signedIn) return;
-  const { data, error } = await sb.from("toeic_progress").select("line_id,state").like("line_id", `t${test}p%`);
+  const ids = lineIds(test);
+  const { data, error } = await sb.from("toeic_progress").select("line_id,state").like("line_id", `${ids}%`);
   if (error) throw error;
   saveToeicCopy(p => {
-    for (const id of Object.keys(p)) if (id.startsWith(`t${test}p`)) delete p[id];
+    for (const id of Object.keys(p)) if (id.startsWith(ids)) delete p[id];
     for (const r of data) p[r.line_id] = r.state;
   });
 }
@@ -59,7 +63,7 @@ function tally(lines) {
   const p = toeicProgress();
   return { all: lines.length, tried: lines.filter(l => isFinished(p[l.id])).length, right: lines.filter(l => p[l.id] === "done").length };
 }
-const fileUrl = (name) => TOEIC_LOCAL ? `/files/toeic/${tTest}/${name}` : tUrls.get(`test${tTest}/${name}`)?.url || "";
+const fileUrl = (name) => TOEIC_LOCAL ? `/files/toeic/${etsYear}/${tTest}/${name}` : tUrls.get(`${etsFolder()}test${tTest}/${name}`)?.url || "";
 
 /* ---------- Phát audio ---------- */
 const tAudio = new Audio();
@@ -73,19 +77,22 @@ function stopToeic() { clearTimeout(tTimer); tAudio.pause(); }
 
 /* ---------- Chọn đề, chọn Part ---------- */
 async function loadToeicTest(test) {
-  if (toeicCache[test]) return;
+  const key = bookTest(test);
+  if (toeicCache[key]) return;
   const [data] = await Promise.all([toeicJson(`test${test}/index.json`), loadToeicProgress(test)]);
-  toeicCache[test] = data;
+  toeicCache[key] = data;
 }
-const partPath = () => `/toeic/${ETS_READY}/${tTest}/part-${tPart.part}`;
-// /toeic (chọn bộ đề), /toeic/2027/1, /toeic/2027/1/part-3 hoặc /toeic/2027/1/part-3/<bài>
+const partPath = () => `/toeic/${etsYear}/${tTest}/part-${tPart.part}`;
+// /toeic (chọn bộ đề), /toeic/2027/1, /toeic/2027/1/part-3 hoặc /toeic/2026/1/part-3/<bài>
 async function route() {
   stopToeic();
   const [test, part, set] = etsPath() || [], t = Number(test);
-  if (!TOEIC_TESTS.includes(t)) return openToeicBooks();
+  if (!toeicTests().includes(t)) return openToeicBooks();
   if (part) {
+    const here = location.pathname;
     try { await loadToeicTest(t); } catch { return openToeic(t); }
-    const p = toeicCache[t].parts.find(x => `part-${x.part}` === part), s = p?.sets.find(x => x.id === set);
+    if (location.pathname !== here) return; // đã sang trang khác trong lúc tải
+    const p = toeicCache[bookTest(t)].parts.find(x => `part-${x.part}` === part), s = p?.sets.find(x => x.id === set);
     if (p) {
       tTest = t; tPart = p;
       return s ? startSet(s) : openPart(p);
@@ -102,34 +109,40 @@ function openToeicBooks() {
   stopToeic();
   setPath("/toeic");
   document.title = "TOEIC Listening · LemonT English";
-  $("toeic-books").innerHTML = etsBooksHtml(TOEIC_TESTS);
+  $("toeic-books").innerHTML = etsBooksHtml(TOEIC_BOOKS);
   showView("toeic-books");
 }
-$("toeic-books").addEventListener("click", (e) => { if (e.target.closest("[data-year]")) openToeic(); });
+$("toeic-books").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-year]");
+  if (b) { etsYear = Number(b.dataset.year); openToeic(); }
+});
 $("toeic-back").addEventListener("click", openToeicBooks);
 
-async function openToeic(test = tTest || TOEIC_TESTS[0]) {
+async function openToeic(test = toeicTests().includes(tTest) ? tTest : toeicTests()[0]) {
   stopToeic();
-  setPath(`/toeic/${ETS_READY}/${test}`);
-  document.title = `ETS ${ETS_READY} · TOEIC Listening`;
-  $("toeic-book-title").textContent = `ETS ${ETS_READY} · Listening`;
+  setPath(`/toeic/${etsYear}/${test}`);
+  document.title = `ETS ${etsYear} · TOEIC Listening`;
+  $("toeic-book-title").textContent = `ETS ${etsYear} · Listening`;
   showView("toeic");
   $("toeic-msg").textContent = "";
   $("toeic-tests").innerHTML = Array.from({ length: 10 }, (_, i) => i + 1).map(n => {
-    const ready = TOEIC_TESTS.includes(n);
+    const ready = toeicTests().includes(n);
     return `<button type="button" class="test-tab" data-test="${n}" aria-pressed="${n === test}" ${ready ? "" : 'disabled title="Coming soon"'}>Test ${n}</button>`;
   }).join("");
-  if (!toeicCache[test]) {
+  if (!toeicCache[bookTest(test)]) {
     $("toeic-parts").innerHTML = "";
+    const here = location.pathname;
     try {
       await loadToeicTest(test);
+      if (location.pathname !== here) return; // đã chọn đề hoặc bộ khác trong lúc tải
     } catch {
+      if (location.pathname !== here) return;
       $("toeic-msg").textContent = "Could not load this test. Reload the page to try again.";
       return;
     }
   }
   tTest = test;
-  $("toeic-parts").innerHTML = toeicCache[test].parts.map(p => {
+  $("toeic-parts").innerHTML = toeicCache[bookTest(test)].parts.map(p => {
     const t = tally(linesOf(p));
     return `<button type="button" class="part-card" data-part="${p.part}">
       ${lemonSlice(t.tried, t.all)}
@@ -146,7 +159,7 @@ $("toeic-tests").addEventListener("click", (e) => {
 });
 $("toeic-parts").addEventListener("click", (e) => {
   const b = e.target.closest("[data-part]");
-  if (b) openPart(toeicCache[tTest].parts.find(p => p.part === Number(b.dataset.part)));
+  if (b) openPart(toeicCache[bookTest()].parts.find(p => p.part === Number(b.dataset.part)));
 });
 
 function openPart(part) {
@@ -156,7 +169,7 @@ function openPart(part) {
   signFiles(filesOf(part.sets)).catch(() => {}); // xin link trước để bấm vào bài là nghe được ngay
   showView("toeic-part");
   const t = tally(linesOf(part));
-  $("toeic-part-back").textContent = `‹ ETS ${ETS_READY} · Test ${tTest}`;
+  $("toeic-part-back").textContent = `‹ ETS ${etsYear} · Test ${tTest}`;
   $("toeic-part-title").textContent = `Test ${tTest} · Part ${part.part}`;
   $("toeic-part-intro").textContent = PART_NOTES[part.part];
   $("toeic-continue").textContent = !t.tried ? "Start" : t.tried < t.all ? "Continue" : "Start again";
@@ -184,12 +197,12 @@ $("toeic-continue").addEventListener("click", () => {
 $("toeic-reset").addEventListener("click", async () => {
   const ok = await showModal({
     title: "Reset progress?",
-    html: `Your progress on Test ${tTest} · Part ${tPart.part} will be cleared.`,
+    html: `Your progress on ETS ${etsYear} · Test ${tTest} · Part ${tPart.part} will be cleared.`,
     okText: "Reset",
   });
   if (!ok) return;
   if (signedIn) {
-    const { error } = await sb.from("toeic_progress").delete().like("line_id", `t${tTest}p${tPart.part}q%`);
+    const { error } = await sb.from("toeic_progress").delete().like("line_id", `${lineIds()}${tPart.part}q%`);
     if (error) {
       showModal({ title: "Could not reset", html: "Your progress was not cleared. Check your connection and try again.", okText: "OK", alert: true });
       return;

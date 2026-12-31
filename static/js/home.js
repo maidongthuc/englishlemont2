@@ -7,7 +7,7 @@ async function startPage() {
   showView("home");
   await Promise.all([loadData(), findToeicTests(), findExamTests()]);
   $("vocab-count").textContent = areaCount(books);
-  setCard("toeic", TOEIC_TESTS);
-  setCard("exam", EXAM_TESTS);
+  setCard("toeic", anyTests(TOEIC_BOOKS));
+  setCard("exam", anyTests(EXAM_BOOKS));
   if (loadFailed) showLoadError();
 }

@@ -25,17 +25,24 @@ LOCAL_PREVIEW = os.environ.get("LOCAL_PREVIEW") == "1" and not os.environ.get("V
 TOEIC_DIR = os.path.join(app.root_path, "toeic_data")
 
 
+# ETS books: ETS 2027 is directly in toeic_data/, the others in a folder of their year (also in Supabase, see static/js/toeic-files.js)
+ETS_FOLDERS = {2027: "", 2026: "2026"}
+
+
+def ets_tests(kind, main):
+    # {year: [numbers of the finished tests]}, served from here only in the preview; on the web they come from Supabase
+    if not LOCAL_PREVIEW:
+        return {}
+    return {year: [n for n in range(1, 11) if os.path.isfile(os.path.join(TOEIC_DIR, folder, f"{kind}{n}", main))]
+            for year, folder in ETS_FOLDERS.items()}
+
+
 def toeic_tests():
-    if not LOCAL_PREVIEW or not os.path.isdir(TOEIC_DIR):
-        return []
-    return [n for n in range(1, 11) if os.path.isfile(os.path.join(TOEIC_DIR, f"test{n}", "index.json"))]
+    return ets_tests("test", "index.json")
 
 
 def exam_tests():
-    # Timed ETS 2027 tests made by tools/exam_build.py: served from here only in the preview; on the web they come from Supabase
-    if not LOCAL_PREVIEW or not os.path.isdir(TOEIC_DIR):
-        return []
-    return [n for n in range(1, 11) if os.path.isfile(os.path.join(TOEIC_DIR, f"exam{n}", "exam.json"))]
+    return ets_tests("exam", "exam.json")
 
 
 # Accents for English come from different Google domains (tld)
@@ -163,18 +170,18 @@ def api_data():
         return jsonify(error=str(e)), e.status
 
 
-@app.route("/files/toeic/<int:test>/<name>")
-def toeic_file(test, name):
-    if test not in toeic_tests():
+@app.route("/files/toeic/<int:year>/<int:test>/<name>")
+def toeic_file(year, test, name):
+    if test not in toeic_tests().get(year, []):
         abort(404)
-    return send_from_directory(os.path.join(TOEIC_DIR, f"test{test}"), name)
+    return send_from_directory(os.path.join(TOEIC_DIR, ETS_FOLDERS[year], f"test{test}"), name)
 
 
-@app.route("/files/exam/<int:test>/<name>")
-def exam_file(test, name):
-    if test not in exam_tests():
+@app.route("/files/exam/<int:year>/<int:test>/<name>")
+def exam_file(year, test, name):
+    if test not in exam_tests().get(year, []):
         abort(404)
-    return send_from_directory(os.path.join(TOEIC_DIR, f"exam{test}"), name)
+    return send_from_directory(os.path.join(TOEIC_DIR, ETS_FOLDERS[year], f"exam{test}"), name)
 
 
 @app.context_processor

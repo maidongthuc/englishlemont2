@@ -1,16 +1,20 @@
-# Step 2: cut one ETS 2027 test into one clip per sentence. Needs ffmpeg.
+# Step 2: cut one ETS test into one clip per sentence. Needs ffmpeg.
 #   .venv/bin/python tools/toeic_build.py 1 ../voice toeic_data/words1.json
+#   .venv/bin/python tools/toeic_build.py 1 ../voice toeic_data/2026/words1.json 2026   # another book: writes toeic_data/2026/test1/
 # Writes toeic_data/test1/index.json, clips, whole recordings and pictures.
 import array, concurrent.futures as cf, difflib, json, math, os, re, subprocess, sys, unicodedata, wave
 
 test, voice, words_file = sys.argv[1:4]
-out = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "toeic_data", f"test{test}")
+year = (sys.argv[4:] or ["2027"])[0]
+# Sentence ids are the keys of people's progress: ETS 2027 came first and has no year in them
+prefix = "" if year == "2027" else f"y{year[2:]}"
+out = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "toeic_data", "" if year == "2027" else year, f"test{test}")
 os.makedirs(out, exist_ok=True)
 W = json.load(open(words_file))
 STEP = 0.02
 PARTS = {1: "Photographs", 2: "Question & response", 3: "Conversations", 4: "Talks"}
-jobs, problems = [], []
-# toeic_data/fixes.json (kept out of git with the rest of the transcripts):
+jobs, problems, times = [], [], {}
+# fixes.json next to the test folders (kept out of git with the rest of the transcripts):
 #   "spoken": {sentence id: text}, where the transcript differs from what the recording says
 #   "cut": {sentence id: [start, end]} in seconds, null keeps the automatic one
 #   "vi": {"t3p4q98:1" = set and turn: [2, 1] sentences to join, or the translations themselves}
@@ -23,7 +27,7 @@ norm = lambda s: ["ok" if w == "okay" else w for w in re.findall(r"[a-z0-9]+", r
 
 
 def loudness(path):
-    w = wave.open(path); sr = w.getframerate(); x = array.array("h", w.readframes(w.getnframes())); n = int(sr * STEP)
+    w = wave.open(path); sr = w.getframerate(); x = array.array("h", w.readframes(w.getnframes()))[::w.getnchannels()]; n = int(sr * STEP)
     return [math.sqrt(sum(v * v for v in x[i:i + n:4]) / (n / 4)) for i in range(0, len(x) - n, n)]
 
 
@@ -106,10 +110,12 @@ def mp3(src, name, a=None, b=None):
 
 parts = []
 for p, title in PARTS.items():
-    d = json.load(open(f"{voice}/de/ets2027_test{test}_part{p}_full.json")); sets = []
+    paper = f"{voice}/de/ets{year}_test{test}_part{p}_full.json"
+    if not os.path.exists(paper): paper = paper.replace("_full", "")  # ETS 2026 Test 1, Parts 1 to 4
+    d = json.load(open(paper)); sets = []
     for x in d["questions"] if p < 3 else d["groups"]:
         src = os.path.join(voice, x["audio"]); w = wave.open(src); dur = w.getnframes() / w.getframerate()
-        first = x["number"] if p < 3 else x["first"]; sid = f"t{test}p{p}q{first}"
+        first = x["number"] if p < 3 else x["first"]; sid = f"{prefix}t{test}p{p}q{first}"
         if p < 3:
             lines = [("Q", x["question"], x["question_vi"])] if p == 2 else []
             lines += [("ABCD"[i], e, v) for i, (e, v) in enumerate(zip(x["options"], x["options_vi"]))]
@@ -131,6 +137,7 @@ for p, title in PARTS.items():
         for i, (a, b) in enumerate(cuts):
             c = FIXES["cut"].get(f"{sid}l{i}", [None, None])
             cuts[i] = (a if c[0] is None else c[0], b if c[1] is None else c[1])
+        times.update({f"{sid}l{i}": [round(a, 2), round(b, 2)] for i, (a, b) in enumerate(cuts)})
         s = {"id": sid, "name": f"Question {first}" if p < 3 else f"Questions {first}–{first + len(x['questions']) - 1}",
              "context": x.get("context", ""), "audio": mp3(src, f"{sid}.mp3", cuts[0][0], cuts[-1][1]), "lines": []}
         if p == 1:
@@ -145,5 +152,6 @@ with cf.ThreadPoolExecutor(6) as ex:
     for r in ex.map(lambda j: subprocess.run(j, capture_output=True, text=True), jobs):
         if r.returncode: raise SystemExit(r.stderr)
 json.dump({"test": int(test), "parts": parts}, open(os.path.join(out, "index.json"), "w"), ensure_ascii=False)
+json.dump(times, open(os.path.join(os.path.dirname(out), f"cuts{test}.json"), "w"))  # to check the cuts, and to write "cut" in fixes.json
 print("sentences", sum(len(s["lines"]) for p in parts for s in p["sets"]), "problems", len(problems))
 for x in problems: print("CHECK", *x)

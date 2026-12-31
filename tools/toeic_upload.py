@@ -2,9 +2,11 @@
 # Needs in .env (on this computer only, never on Vercel or in git):
 #   SUPABASE_URL=https://....supabase.co
 #   SUPABASE_SECRET_KEY=sb_secret_...
-#   .venv/bin/python tools/toeic_upload.py          # every test<n> (TOEIC Listening) and exam<n> (ETS 2027) in toeic_data/
+#   .venv/bin/python tools/toeic_upload.py          # every test<n> (TOEIC Listening) and exam<n> (Practice tests)
+#   .venv/bin/python tools/toeic_upload.py 2026     # only this book
+# ETS 2027 is directly in toeic_data/, every other book in a folder of its year (toeic_data/2026/); the bucket has the same folders.
 # Safe to run again: only new and changed files are sent.
-import concurrent.futures as cf, hashlib, json, mimetypes, os, re, time, urllib.error, urllib.request
+import concurrent.futures as cf, hashlib, json, mimetypes, os, re, sys, time, urllib.error, urllib.request
 from dotenv import load_dotenv
 
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -15,9 +17,9 @@ if not url or not key:
 data = os.path.join(root, "toeic_data")
 
 
-def folders(kind, main):
-    # Numbers of the finished test<n> or exam<n> folders
-    return sorted(int(m[1]) for d in os.listdir(data) if (m := re.fullmatch(kind + r"(\d+)", d)) and os.path.isfile(os.path.join(data, d, main)))
+def folders(book, kind, main):
+    # Numbers of the finished test<n> or exam<n> folders of a book
+    return sorted(int(m[1]) for d in os.listdir(os.path.join(data, book)) if (m := re.fullmatch(kind + r"(\d+)", d)) and os.path.isfile(os.path.join(data, book, d, main)))
 
 
 def put(path, body):
@@ -56,16 +58,18 @@ def send(path, md5=None):
 
 
 # main is sent last in each folder, and the list of tests last of all: the page shows a test only when all its files are there
-for kind, main, listing in (("test", "index.json", "tests.json"), ("exam", "exam.json", "exams.json")):
-    numbers = folders(kind, main)
+books = [""] + sorted(d for d in os.listdir(data) if re.fullmatch(r"20\d\d", d))
+if sys.argv[1:]: books = [b for b in books if (b or "2027") in sys.argv[1:]]
+for book, (kind, main, listing) in ((b, k) for b in books for k in (("test", "index.json", "tests.json"), ("exam", "exam.json", "exams.json"))):
+    numbers = folders(book, kind, main)
     if not numbers: continue
     for n in numbers:
-        folder = f"{kind}{n}"
+        folder = f"{book}/{kind}{n}".lstrip("/")
         have = uploaded(folder)
         files = sorted(f for f in os.listdir(os.path.join(data, folder)) if f != main)
         with cf.ThreadPoolExecutor(6) as ex:
             sent = sum(ex.map(lambda f: send(f"{folder}/{f}", have.get(f)), files))
         sent += send(f"{folder}/{main}", have.get(main))
         print(f"{folder}: {sent} of {len(files) + 1} files sent, the rest were already there", flush=True)
-    put(listing, json.dumps(numbers).encode())
-    print(f"Ready on the web: {kind}", *numbers, flush=True)
+    put(f"{book}/{listing}".lstrip("/"), json.dumps(numbers).encode())
+    print(f"Ready on the web: ETS {book or 2027} {kind}", *numbers, flush=True)
