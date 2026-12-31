@@ -1,8 +1,8 @@
 // Which TOEIC Listening and practice tests there are, and where their files come from: the private "toeic" bucket
 // in Supabase, or toeic_data/ in the preview on this computer. Used by the home page, TOEIC Listening and Practice tests.
-// Các bộ đề, mới nhất trước. Bộ chưa có file thì hiện "Coming soon".
+// Các bộ đề, theo thứ tự hiện trên trang. Bộ chưa có file thì hiện "Coming soon".
 // ETS 2027 có trước nên file nằm ngay ngoài cùng (test1/, exam1/); bộ khác nằm trong thư mục của năm (2026/test1/, 2026/exam1/)
-const ETS_YEARS = [2027, 2026];
+const ETS_YEARS = [2026, 2027];
 let etsYear = ETS_YEARS[0]; // bộ đang mở
 const etsFolder = (year = etsYear) => year === 2027 ? "" : `${year}/`;
 // Các đề có sẵn của từng bộ: {2027: [1, 2], 2026: [1]}
