@@ -2,15 +2,15 @@
 /* ---------- Chọn khu: Library hoặc My notebooks ---------- */
 let currentArea = null; // "library" | "mine" | null (đang ở màn hình chọn)
 
-// kind: "word" | "sentence"; bỏ trống thì mở tab nào có nội dung
+// kind: "word" | "sentence" | "passage" | "flashcard"; bỏ trống thì mở tab nào có nội dung
 const bookPath = (id, kind) => `/vocabulary/book/${encodeURIComponent(id)}${kind ? `/${kind}s` : ""}`;
-// /vocabulary, /vocabulary/library[/a1], /vocabulary/mine[/a1], /vocabulary/review hoặc /vocabulary/book/<id>[/words | /sentences]
+// /vocabulary, /vocabulary/library[/a1], /vocabulary/mine[/a1], /vocabulary/review hoặc /vocabulary/book/<id>[/words | /sentences | /passages | /flashcards]
 function route() {
   stopSounds();
   const [where, id, tab] = pathParts();
   if (where === "library" || where === "mine") openArea(where, id);
   else if (where === "review") openReview();
-  else if (where === "book" && books.some(b => b.id === id)) openBook(id, { words: "word", sentences: "sentence" }[tab]);
+  else if (where === "book" && books.some(b => b.id === id)) openBook(id, { words: "word", sentences: "sentence", passages: "passage", flashcards: "flashcard" }[tab]);
   else showVocab();
 }
 async function startPage() {
@@ -117,7 +117,7 @@ function bookHtml(b, inGroup) {
     <button type="button" class="book" data-id="${b.id}">
       <span class="book-text"><span class="book-name">${esc(inGroup ? groupOf(b).lesson : b.name)}</span>
         <span class="book-count">${countText(mine)}</span>
-        <span class="status ${st.cls}">${st.text}</span></span>
+        ${mine.length && !mine.some(canPractise) ? "" : `<span class="status ${st.cls}">${st.text}</span>`}</span>
       ${lemonSlice(...progressOf(mine))}
     </button>`;
 }

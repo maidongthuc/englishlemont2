@@ -73,9 +73,10 @@ a.icon-btn { display: inline-flex; align-items: center; }
 .back { display: inline-block; font: inherit; font-weight: 600; color: var(--leaf); background: none; border: 0; padding: 6px 0; margin: 0 0 12px; cursor: pointer; text-decoration: none; }
 .back:hover { text-decoration: underline; text-underline-offset: 4px; }
 label { display: block; font-size: .92rem; font-weight: 500; color: var(--muted); margin-bottom: 6px; }
-input[type="text"] { width: 100%; font: inherit; font-size: 1.05rem; color: var(--ink); background: var(--paper); border: 1.5px solid #c8d6c8; border-radius: 12px; padding: 11px 14px; margin-bottom: 16px; outline: none; }
-input[type="text"]:focus { border-color: var(--leaf); box-shadow: 0 0 0 3px var(--leaf-soft); }
-input::placeholder { color: #708277; }
+input[type="text"], textarea { width: 100%; font: inherit; font-size: 1.05rem; color: var(--ink); background: var(--paper); border: 1.5px solid #c8d6c8; border-radius: 12px; padding: 11px 14px; margin-bottom: 16px; outline: none; }
+textarea { display: block; line-height: 1.6; resize: vertical; }
+input[type="text"]:focus, textarea:focus { border-color: var(--leaf); box-shadow: 0 0 0 3px var(--leaf-soft); }
+input::placeholder, textarea::placeholder { color: #708277; }
 .msg { min-height: 1.4em; margin: 10px 0 0; color: var(--muted); }
 .msg.error { color: var(--danger); }
 #toeic-msg:empty, #exam-msg:empty, #exam-setup-msg:empty { display: none; }
@@ -170,7 +171,7 @@ a.choice:not([href]) { opacity: .6; pointer-events: none; }
 .rename-form input[type="text"] { font-family: var(--display); font-size: 1.6rem; font-weight: 700; margin-bottom: 8px; }
 .progress-row { margin-top: 16px; color: var(--muted); font-size: .95rem; }
 .progress-row .status { margin: 0 6px 0 0; }
-.tabs { display: inline-flex; gap: 4px; margin: 0 0 18px; padding: 5px; border-radius: 14px; background: #e2ece0; }
+.tabs { display: inline-flex; flex-wrap: wrap; gap: 4px; margin: 0 0 18px; padding: 5px; border-radius: 14px; background: #e2ece0; }
 .tab { font: inherit; font-weight: 600; color: var(--muted); background: none; border: 0; border-radius: 10px; padding: 8px 20px; cursor: pointer; }
 .tab:hover { color: var(--ink); }
 .tab[aria-pressed="true"] { background: var(--paper); color: var(--ink); box-shadow: 0 1px 3px rgba(17,64,42,.18); }
@@ -194,12 +195,36 @@ a.choice:not([href]) { opacity: .6; pointer-events: none; }
 .item.open > button.sentence::after { transform: translateY(2px) rotate(225deg); }
 .detail { padding: 0 6px 18px; }
 .meaning { font-size: 1.05rem; margin: 0 0 14px; padding: 10px 14px; border-radius: 10px; background: var(--lemon-soft); }
+.passage-item { padding: 10px 6px; }
+.passage-title { margin: 0 0 16px; font-size: clamp(2rem, 5.5vw, 2.8rem); font-weight: 750; letter-spacing: -.02em; line-height: 1.1; overflow-wrap: anywhere; }
+.passage { max-width: 70ch; margin: 0 0 16px; font-size: 1.1rem; line-height: 1.8; white-space: pre-line; overflow-wrap: anywhere; }
+.passage b { font-weight: 700; }
+.passage-meaning { max-width: 70ch; margin-bottom: 16px; }
+.passage-meaning summary { padding: 4px 0; font-weight: 600; color: var(--leaf); cursor: pointer; }
+.passage-meaning .meaning { margin: 8px 0 0; line-height: 1.7; white-space: pre-line; }
+.passage-meaning .meaning p { margin: 0; }
+.passage-meaning .meaning > b { display: block; }
 .word-tag { font-size: .9rem; font-weight: 400; color: var(--muted); }
 .review-actions { margin-bottom: 8px; }
 .review-item { display: flex; gap: 10px 16px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 16px 6px; }
 .review-text { display: flex; flex-direction: column; min-width: 0; flex: 1 1 260px; overflow-wrap: anywhere; }
 .review-term { font-weight: 600; }
 .review-from { font-size: .85rem; color: var(--muted); }
+
+/* ---------- Flashcards ---------- */
+#cards { max-width: 640px; margin: 0 auto; }
+.flashcard { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 320px; padding: 32px 24px; font: inherit; color: var(--ink); text-align: center; background: var(--paper); border: 0; border-radius: 24px; box-shadow: var(--shadow); cursor: pointer; overflow-wrap: anywhere; }
+.flashcard.back-side { background: var(--lemon-soft); }
+.flashcard.turning { animation: card-turn .22s ease-out; }
+@keyframes card-turn { from { transform: perspective(1200px) rotateY(80deg); } to { transform: none; } }
+.card-main { max-width: 100%; font-family: var(--display); font-weight: 700; font-size: clamp(2rem, 7vw, 3rem); line-height: 1.2; }
+.card-main.long { font-size: clamp(1.3rem, 4.5vw, 1.8rem); line-height: 1.35; }
+.card-sub { font-size: 1.1rem; color: var(--muted); }
+.card-example { display: flex; flex-direction: column; gap: 4px; max-width: 100%; margin-top: 12px; padding-top: 18px; border-top: 1px solid #e6d48a; font-size: 1.1rem; }
+.card-example b { font-weight: 600; font-size: 1.2rem; }
+.card-nav { justify-content: space-between; margin-top: 18px; }
+@media (hover: none), (max-width: 560px) { .keys-hint { display: none; } }
+@media (max-width: 560px) { .flashcard { min-height: 230px; } #view-book:has(#cards:not([hidden])) .intro { margin-bottom: 14px; } }
 
 /* ---------- Learning ---------- */
 #view-learn h1, .toeic-h1 { font-size: clamp(1.5rem, 4vw, 2rem); }

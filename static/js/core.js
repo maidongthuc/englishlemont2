@@ -1,7 +1,7 @@
 // Shared state and helpers used by every other script (they are loaded in order, see index.html)
 const COLORS = ["#ffd84d", "#9cc9f5", "#f5b0b0", "#a8dcc1", "#c9b6f2", "#ffb877"];
 
-let items = [];   // {id, term, meaning, notebookId, createdAt, word?: {ipa?, pos?}, progress?: {meaning?, listen?: "done"|"wrong"}}
+let items = [];   // {id, term, meaning, notebookId, createdAt, word?: {ipa?, pos?} | {text, translation?} (đoạn văn), progress?: {meaning?, listen?: "done"|"wrong"}}
 let books = [];   // {id, kind:"notebook", name, color, createdAt, library?: true}
 let isAdmin = false;
 let wordsReady = false; // database đã chạy supabase.sql mới, lưu được từ vựng
@@ -15,16 +15,30 @@ const canEdit = (b) => !!b && (!b.library || isAdmin);
 
 /* ---------- Đọc ---------- */
 const synth = window.speechSynthesis;
+// text: một câu, hoặc danh sách câu đọc lần lượt
 function speak(text, rate = 0.9) {
   if (!synth || !text) return;
   synth.cancel();
-  const u = new SpeechSynthesisUtterance(text);
   const vs = synth.getVoices();
   const v = vs.find(v => v.lang === "en-GB") || vs.find(v => /^en/i.test(v.lang));
-  if (v) u.voice = v;
-  u.lang = v ? v.lang : "en-GB";
-  u.rate = rate;
-  synth.speak(u);
+  for (const part of [].concat(text)) {
+    const u = new SpeechSynthesisUtterance(part);
+    if (v) u.voice = v;
+    u.lang = v ? v.lang : "en-GB";
+    u.rate = rate;
+    synth.speak(u);
+  }
+}
+// Tách đoạn văn thành từng câu: Chrome tự ngắt giữa chừng nếu một lần đọc dài quá khoảng 15 giây
+function splitSentences(text) {
+  const parts = [];
+  let part = [];
+  for (const w of text.trim().split(/\s+/)) {
+    part.push(w);
+    if (/[.!?]["'”’)]*$/.test(w) && !/^(mr|mrs|ms|dr|st|prof)\.$/i.test(w)) { parts.push(part.join(" ")); part = []; }
+  }
+  if (part.length) parts.push(part.join(" "));
+  return parts;
 }
 if (synth) synth.getVoices();
 
@@ -56,7 +70,10 @@ const MODES = ["meaning", "listen", "speak"];
 const MODE_NAMES = { meaning: "Learn", listen: "Listen", speak: "Speak" };
 const stateOf = (it, mode) => it.progress?.[mode];
 const isPending = (it, mode) => stateOf(it, mode) !== "done";
+// Đoạn văn chỉ để đọc, không có Learn / Listen / Speak nên không tính vào tiến độ
+const canPractise = (it) => kindOf(it) !== "passage";
 function bookStatus(list) {
+  list = list.filter(canPractise);
   const slots = list.flatMap(it => MODES.map(m => stateOf(it, m)));
   if (list.length && slots.every(x => x === "done")) return { cls: "done", text: "Done" };
   if (slots.some(Boolean)) return { cls: "doing", text: "In progress" };
@@ -64,7 +81,10 @@ function bookStatus(list) {
 }
 
 // Tiến độ của nhiều mục: mỗi mục tính cả ba cách học. Trả về [đã xong, tổng]
-const progressOf = (list) => [list.reduce((n, it) => n + MODES.filter(m => stateOf(it, m) === "done").length, 0), list.length * MODES.length];
+function progressOf(list) {
+  list = list.filter(canPractise);
+  return [list.reduce((n, it) => n + MODES.filter(m => stateOf(it, m) === "done").length, 0), list.length * MODES.length];
+}
 
 // Lát chanh 8 múi: xong tới đâu múi đầy tới đó (có làm là đầy ít nhất một múi, xong hết mới đủ 8)
 function lemonSlice(done, all) {
@@ -89,11 +109,11 @@ let userId = "preview";   // tên ngăn lưu trong trình duyệt này
 let signedIn = false;     // đã đăng nhập: lưu tiến độ vào Supabase
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-/* ---------- Từ và câu ---------- */
-// Một sổ chứa cả từ lẫn câu; mục có "word" là từ, không có là câu
-const kindOf = (it) => it.word ? "word" : "sentence";
-// "22 words · 10 sentences"; chỉ ghi loại nào có
+/* ---------- Từ, câu và đoạn văn ---------- */
+// Một sổ chứa cả từ, câu lẫn đoạn văn. Mục không có "word" là câu; "word" có "text" là đoạn văn (term: tên đoạn văn), còn lại là từ
+const kindOf = (it) => !it.word ? "sentence" : it.word.text ? "passage" : "word";
+// "22 words · 10 sentences · 1 passage"; chỉ ghi loại nào có
 function countText(list) {
-  const words = list.filter(it => it.word).length, sentences = list.length - words;
-  return [words && plural(words, "word"), (sentences || !words) && plural(sentences, "sentence")].filter(Boolean).join(" · ");
+  const parts = ["word", "sentence", "passage"].map(k => [list.filter(it => kindOf(it) === k).length, k]).filter(([n]) => n);
+  return parts.map(([n, k]) => plural(n, k)).join(" · ") || plural(0, "sentence");
 }

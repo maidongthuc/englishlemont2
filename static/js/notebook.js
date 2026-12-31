@@ -1,9 +1,12 @@
 // Inside a notebook: rename, delete, add / edit / delete sentences, reset progress
 /* ---------- Trong sổ tay ---------- */
-let currentKind = "sentence"; // tab đang mở: "word" | "sentence"
+let currentKind = "sentence"; // tab đang mở: "word" | "sentence" | "passage" | "flashcard"
 
 // Chi tiết của một từ: tên trong it.word -> ô nhập trong form
 const WORD_FIELDS = { ipa: "f-ipa", pos: "f-pos" };
+// Đoạn văn cũng nằm trong it.word: nội dung và bản dịch
+const PASSAGE_FIELDS = { text: "f-text", translation: "f-translation" };
+const fieldsOf = (kind) => ({ word: WORD_FIELDS, passage: PASSAGE_FIELDS })[kind];
 
 // Để so trùng trong một sổ. Câu: bỏ qua hoa thường, dấu câu, khoảng trắng thừa; từ: chỉ bỏ qua hoa thường ("re-sign" khác "resign")
 const sameKey = (kind, term) => (kind === "sentence" && normalize(term)) || term.trim().toLowerCase();
@@ -13,12 +16,14 @@ function wordTag(it) {
   const text = [it.word?.ipa, it.word?.pos].filter(Boolean).join(" · ");
   return text ? ` <span class="word-tag">${esc(text)}</span>` : "";
 }
-// kind bỏ trống: mở Sentences, trừ khi sổ chỉ có từ
+// kind bỏ trống: sổ có từ thì mở tab đầu tiên (Flashcards), không có thì mở Sentences, chỉ có đoạn văn thì mở Passage
 function openBook(id, kind) {
+  if (synth) synth.cancel();
   currentBook = id; openId = null; editingId = null;
   setPath(bookPath(id, kind));
   const kinds = new Set(items.filter(it => it.notebookId === id).map(kindOf));
-  currentKind = kind || (kinds.has("word") && !kinds.has("sentence") ? "word" : "sentence");
+  currentKind = kind || (kinds.has("word") ? "flashcard" : ["sentence", "passage"].find(k => kinds.has(k)) || "sentence");
+  if (currentKind === "flashcard") dealCards();
   $("csv-msg").textContent = "";
   stopRename();
   $("form").reset(); $("search").value = "";
@@ -35,6 +40,7 @@ function openBook(id, kind) {
   window.scrollTo(0, 0);
 }
 function closeBook() {
+  if (synth) synth.cancel();
   currentBook = null;
   $("view-book").hidden = true;
   document.title = "My English Notebooks";
@@ -43,9 +49,11 @@ function closeBook() {
 $("back").addEventListener("click", closeBook);
 $("tab-words").addEventListener("click", () => openBook(currentBook, "word"));
 $("tab-sentences").addEventListener("click", () => openBook(currentBook, "sentence"));
+$("tab-passages").addEventListener("click", () => openBook(currentBook, "passage"));
+$("tab-flashcards").addEventListener("click", () => openBook(currentBook, "flashcard"));
 
 // Database cũ chưa có cột từ vựng: lưu vào sẽ mất phiên âm, từ loại nên không cho lưu
-const WORDS_NOT_READY = "Words can't be saved yet: run the new supabase.sql in the Supabase SQL Editor, then reload this page.";
+const WORDS_NOT_READY = "Words and passages can't be saved yet: run the new supabase.sql in the Supabase SQL Editor, then reload this page.";
 
 // Đổi tên ngay tại vị trí tên sổ
 function startRename() {
@@ -123,12 +131,14 @@ $("form").addEventListener("submit", async (e) => {
   const term = $("f-sentence").value.trim();
   const meaning = $("f-meaning").value.trim();
   if (!canEdit(books.find(x => x.id === currentBook))) return;
-  if (!term || !meaning) { showMsg(`Enter both a ${currentKind} and its meaning.`, true); return; }
+  if (currentKind === "passage") {
+    if (!term || !$("f-text").value.trim()) { showMsg("Enter both a title and the passage.", true); return; }
+  } else if (!term || !meaning) { showMsg(`Enter both a ${currentKind} and its meaning.`, true); return; }
   let word = null;
-  if (currentKind === "word") {
+  if (fieldsOf(currentKind)) {
     if (!wordsReady) { showMsg(WORDS_NOT_READY, true); return; }
     word = {};
-    for (const [key, id] of Object.entries(WORD_FIELDS)) if ($(id).value.trim()) word[key] = $(id).value.trim();
+    for (const [key, id] of Object.entries(fieldsOf(currentKind))) if ($(id).value.trim()) word[key] = $(id).value.trim();
   }
   let createdItem = null;
   let oldTerm = null;
@@ -142,15 +152,16 @@ $("form").addEventListener("submit", async (e) => {
     oldWord = it.word;
     if (word) it.word = word;
     it.term = term; it.meaning = meaning;
-    openId = it.id; showMsg(currentKind === "word" ? "Word updated." : "Sentence updated.");
+    openId = it.id; showMsg(`${upperFirst(currentKind)} updated.`);
   } else {
+    if (currentKind === "passage" && bookItems().length) { showMsg("This notebook already has its passage.", true); return; }
     if (items.some(x => x.notebookId === currentBook && kindOf(x) === currentKind && sameKey(currentKind, x.term) === sameKey(currentKind, term))) {
       showMsg(`This ${currentKind} is already in the notebook.`, true); return;
     }
     createdItem = { id: uid(), term, meaning, notebookId: currentBook, createdAt: Date.now() };
     if (word) createdItem.word = word;
     items.push(createdItem);
-    showMsg(currentKind === "word" ? "Word saved." : "Sentence saved.");
+    showMsg(`${upperFirst(currentKind)} saved.`);
   }
   try {
     await persist();
@@ -169,7 +180,7 @@ $("form").addEventListener("submit", async (e) => {
     showMsg(saveFail(`the ${currentKind}`), true);
   }
 });
-$("cancel-btn").addEventListener("click", () => { resetForm(); showMsg(""); });
+$("cancel-btn").addEventListener("click", () => { resetForm(); showMsg(""); renderBook(); });
 
 function badges(it) {
   const html = (it.review ? `<span class="badge review">Review</span>` : "") + MODES.map(m => [m, MODE_NAMES[m]]).map(([m, name]) => {
@@ -180,24 +191,38 @@ function badges(it) {
   return html ? `<span class="badges">${html}</span>` : "";
 }
 
-// Tab Words / Sentences và các chữ trong form theo tab đang mở
+// Các tab, và các chữ trong form theo tab đang mở
 function renderTabs(all) {
-  const word = currentKind === "word";
-  const n = all.filter(it => it.word).length;
-  $("tab-words").textContent = `Words (${n})`;
-  $("tab-sentences").textContent = `Sentences (${all.length - n})`;
-  $("tab-words").setAttribute("aria-pressed", word);
-  $("tab-sentences").setAttribute("aria-pressed", !word);
-  $("book-intro").textContent = `Tap a ${currentKind} to see its meaning and hear it read aloud.`;
-  $("book-editor-title").textContent = `Add ${currentKind}s`;
-  $("f-sentence-label").textContent = word ? "English word" : "English sentence";
-  $("f-sentence").placeholder = word ? "gift" : "I have to complete my English assignment tonight.";
-  $("f-meaning").placeholder = word ? "quà" : "Tối nay tôi phải làm xong bài tập tiếng Anh.";
+  const word = currentKind === "word", passage = currentKind === "passage", cards = currentKind === "flashcard";
+  for (const kind of ["flashcard", "word", "sentence", "passage"]) $(`tab-${kind}s`).setAttribute("aria-pressed", kind === currentKind);
+  for (const [kind, name] of [["word", "Words"], ["sentence", "Sentences"]]) {
+    $(`tab-${kind}s`).textContent = `${name} (${all.filter(it => kindOf(it) === kind).length})`;
+  }
+  // Passage chỉ để đọc, Flashcards chỉ để lật thẻ: không có Learn / Listen / Speak
+  for (const id of ["learn-book", "listen-book", "speak-book"]) $(id).hidden = passage || cards;
+  $("practise-row").hidden = passage;
+  $("progress-row").hidden = passage || cards;
+  $("cards").hidden = !cards;
+  $("list-sheet").hidden = cards;
+  $("book-toolbar").hidden = passage || cards;
+  $("book-intro").innerHTML = cards ? `Tap the card to hear it and see its meaning.<span class="keys-hint"> Keyboard: Space to turn, ← and → to change cards.</span>`
+    : passage ? "Read the passage with the new words of this lesson."
+    : `Tap a ${currentKind} to see its meaning and hear it read aloud.`;
+  if (cards) return;
+  $("book-editor-title").textContent = passage ? (editingId ? "Edit the passage" : "Add the passage") : `Add ${currentKind}s`;
+  $("f-sentence-label").textContent = passage ? "Title" : word ? "English word" : "English sentence";
+  $("f-sentence").placeholder = passage ? "The Storm" : word ? "gift" : "I have to complete my English assignment tonight.";
+  $("f-meaning-label").textContent = passage ? "Meaning of the title (optional)" : "Meaning";
+  $("f-meaning").required = !passage;
+  $("f-text").required = passage;
+  $("f-meaning").placeholder = passage ? "Cơn bão" : word ? "quà" : "Tối nay tôi phải làm xong bài tập tiếng Anh.";
   $("word-fields").hidden = !word;
-  $("csv-label").textContent = `Add many ${currentKind}s from a CSV file`;
-  $("csv-help-words").hidden = !word; $("csv-help-sentences").hidden = word;
-  $("csv-sample").href = word ? "/static/sample_words.csv" : "/static/sample.csv";
-  $("csv-sample").download = word ? "sample_words.csv" : "sample.csv";
+  $("passage-fields").hidden = !passage;
+  $("csv-label").textContent = passage ? "Or add it from an Excel or CSV file" : `Add many ${currentKind}s from an Excel or CSV file`;
+  $("csv-help-words").hidden = !word; $("csv-help-passages").hidden = !passage; $("csv-help-sentences").hidden = word || passage;
+  // File mẫu từ vựng có sẵn một dòng đoạn văn
+  $("csv-sample").href = word || passage ? "/static/sample_words.csv" : "/static/sample.csv";
+  $("csv-sample").download = word || passage ? "sample_words.csv" : "sample.csv";
   $("search").placeholder = `Type a ${currentKind} or meaning`;
 }
 
@@ -208,16 +233,24 @@ function renderBook() {
   document.title = b.name + " · My English Notebooks";
   const editable = canEdit(b);
   $("book-library-tag").hidden = !b.library;
-  $("book-actions").hidden = !editable;
-  $("book-editor").hidden = !editable;
+  $("book-actions").hidden = !editable || currentKind === "flashcard";
+  $("book-editor").hidden = !editable || currentKind === "flashcard";
   if (!editable) stopRename();
 
   const all = items.filter(it => it.notebookId === b.id);
   const mine = all.filter(it => kindOf(it) === currentKind);
   renderTabs(all);
+  if (currentKind === "flashcard") { renderCard(); return; }
   const q = $("search").value.trim().toLowerCase();
   const shown = mine
     .filter(it => !q || it.term.toLowerCase().includes(q) || it.meaning.toLowerCase().includes(q));
+  if (currentKind === "passage") {
+    // Mỗi sổ một đoạn văn: có rồi thì chỉ sửa, không thêm nữa
+    $("book-editor").hidden = !editable || (mine.length > 0 && !editingId);
+    $("list").innerHTML = mine.map(it => passageHtml(it, editable)).join("")
+      || `<p class="empty">${editable ? "No passage yet. Add it above." : "This notebook has no passage yet."}</p>`;
+    return;
+  }
   $("count").textContent = mine.length ? countText(mine) : "";
   const doneIn = (m) => mine.filter(it => stateOf(it, m) === "done").length;
   const wrong = mine.filter(it => MODES.some(m => stateOf(it, m) === "wrong")).length;
@@ -255,12 +288,37 @@ function renderBook() {
     </ul>`;
 }
 
+// Trong đoạn văn, <b>từ mới</b> được in đậm và <br> là xuống dòng; các thẻ khác chỉ hiện như chữ thường
+const withLines = (text) => text.replace(/<br\s*\/?>/gi, "\n");
+const passageText = (text) => esc(withLines(text)).replace(/&lt;b&gt;(.*?)&lt;\/b&gt;/gis, "<b>$1</b>").replace(/&lt;\/?b&gt;/gi, "");
+const passageSpeech = (text) => splitSentences(withLines(text).replace(/<\/?b>/gi, ""));
+
+// Tên đoạn văn, đoạn văn, rồi tới bản dịch (chỉ bản dịch ẩn cho tới khi bấm xem)
+function passageHtml(it, editable) {
+  const { text, translation } = it.word;
+  return `
+    <article class="item passage-item" data-id="${it.id}">
+      <h2 class="passage-title" lang="en">${esc(it.term)}</h2>
+      <p class="passage" lang="en">${passageText(text)}</p>
+      ${it.meaning || translation ? `<details class="passage-meaning"><summary>Show meaning</summary>
+        <div class="meaning">${it.meaning ? `<b>${esc(it.meaning)}</b>` : ""}${translation ? `<p>${passageText(translation)}</p>` : ""}</div>
+      </details>` : ""}
+      <div class="row">
+        <button class="icon-btn" data-act="speak">Listen</button>
+        <button class="icon-btn" data-act="stop">Stop</button>
+        ${editable ? `<button class="icon-btn" data-act="edit">Edit</button>
+        <button class="icon-btn danger" data-act="delete">Delete</button>` : ""}
+      </div>
+    </article>`;
+}
+
 $("list").addEventListener("click", (e) => {
   const li = e.target.closest(".item"); if (!li) return;
   const it = items.find(x => x.id === li.dataset.id); if (!it) return;
   if (e.target.closest("button.sentence")) { openId = openId === it.id ? null : it.id; renderBook(); return; }
   const act = e.target.closest("button[data-act]")?.dataset.act;
-  if (act === "speak") speak(it.term);
+  if (act === "speak") speak(it.word?.text ? passageSpeech(it.word.text) : it.term);
+  if (act === "stop" && synth) synth.cancel();
   // Tiến độ là của riêng mỗi người, nên câu trong Library cũng reset được
   if (act === "reset") resetSentence(it);
   // Danh sách ôn tập cũng là của riêng mỗi người
@@ -269,8 +327,9 @@ $("list").addEventListener("click", (e) => {
   if (act === "edit") {
     editingId = it.id;
     $("f-sentence").value = it.term; $("f-meaning").value = it.meaning;
-    if (it.word) for (const [key, id] of Object.entries(WORD_FIELDS)) $(id).value = it.word[key] || "";
+    if (it.word) for (const [key, id] of Object.entries(fieldsOf(kindOf(it)))) $(id).value = it.word[key] || "";
     $("word-fields").open = !!it.word;
+    if (currentKind === "passage") renderBook(); // hiện form, đang ẩn vì sổ đã có đoạn văn
     $("book-editor").open = true;
     $("save-btn").textContent = "Save changes"; $("cancel-btn").hidden = false; showMsg("");
     $("form").scrollIntoView({ behavior: "smooth", block: "start" });

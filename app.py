@@ -195,7 +195,7 @@ PAGES = {
     "toeic": ("TOEIC Listening · LemonT English", ["toeic"], ["text", "toeic-files", "toeic"]),
     "tests": ("Practice tests · LemonT English", ["exam"], ["toeic-files", "exam"]),
     "vocabulary": ("My English Notebooks", ["dashboard", "notebook", "review", "learn"],
-                   ["data", "text", "dashboard", "notebook", "csv", "learn", "review", "speech"]),
+                   ["data", "text", "dashboard", "notebook", "xlsx", "csv", "learn", "flashcards", "review", "speech"]),
 }
 
 

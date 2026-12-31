@@ -13,11 +13,13 @@
         </div>
         <p class="msg error" id="rename-msg" role="status"></p>
       </form>
-      <div class="tabs" role="group" aria-label="Words or sentences">
+      <div class="tabs" role="group" aria-label="Flashcards, words, sentences or passage">
+        <button type="button" class="tab" id="tab-flashcards" aria-pressed="false">Flashcards</button>
         <button type="button" class="tab" id="tab-words" aria-pressed="false">Words</button>
         <button type="button" class="tab" id="tab-sentences" aria-pressed="true">Sentences</button>
+        <button type="button" class="tab" id="tab-passages" aria-pressed="false">Passage</button>
       </div>
-      <div class="row">
+      <div class="row" id="practise-row">
         <button class="btn learn-btn" id="learn-book"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4h7a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H2z"/><path d="M22 4h-7a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h8z"/></svg>Learn</button>
         <button class="btn learn-btn" id="listen-book"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1v-6h3z"/><path d="M3 19a2 2 0 0 0 2 2h1v-6H3z"/></svg>Listen &amp; type</button>
         <button class="btn learn-btn" id="speak-book"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v5"/></svg>Speak</button>
@@ -27,7 +29,7 @@
           Random
         </label>
       </div>
-      <div class="row progress-row">
+      <div class="row progress-row" id="progress-row">
         <span id="book-progress"></span>
         <button type="button" class="icon-btn" id="reset-progress">Reset progress</button>
       </div>
@@ -44,7 +46,7 @@
   <form id="form" autocomplete="off">
     <label for="f-sentence" id="f-sentence-label">English sentence</label>
     <input type="text" id="f-sentence" placeholder="I have to complete my English assignment tonight." required>
-    <label for="f-meaning">Meaning</label>
+    <label for="f-meaning" id="f-meaning-label">Meaning</label>
     <input type="text" id="f-meaning" placeholder="Tối nay tôi phải làm xong bài tập tiếng Anh." required>
     <details class="word-fields" id="word-fields" hidden>
       <summary>Pronunciation and part of speech (optional)</summary>
@@ -53,6 +55,13 @@
       <label for="f-pos">Part of speech</label>
       <input type="text" id="f-pos" placeholder="Danh từ">
     </details>
+    <div id="passage-fields" hidden>
+      <label for="f-text">Passage (English)</label>
+      <textarea id="f-text" rows="8" placeholder="Last summer, a tropical storm hit our county…"></textarea>
+      <p class="import-help">To mark a new word in bold, write it like this: <code>&lt;b&gt;tropical&lt;/b&gt;</code></p>
+      <label for="f-translation">Meaning of the passage (optional)</label>
+      <textarea id="f-translation" rows="8" placeholder="Mùa hè năm ngoái, một cơn bão nhiệt đới đổ bộ vào quận chúng tôi…"></textarea>
+    </div>
     <div class="row">
       <button type="submit" class="btn" id="save-btn">Save sentence</button>
       <button type="button" class="btn ghost" id="cancel-btn" hidden>Cancel edit</button>
@@ -61,13 +70,14 @@
   </form>
 
   <div class="import">
-    <label id="csv-label">Add many sentences from a CSV file</label>
+    <label id="csv-label">Add many sentences from an Excel or CSV file</label>
     <p class="import-help" id="csv-help-sentences">Two columns: <b>sentence</b>, <b>meaning</b>. Sentences already in this notebook are skipped.</p>
-    <p class="import-help" id="csv-help-words" hidden>Columns: <b>word</b>, <b>pronunciation</b>, <b>part of speech</b>, <b>meaning</b>, <b>sentence</b>, <b>sentence meaning</b>. Only <b>word</b> and <b>meaning</b> are required. If a row also has a sentence and its meaning, that sentence is added to the Sentences tab. Anything already in this notebook is skipped.</p>
+    <p class="import-help" id="csv-help-words" hidden>Columns: <b>word</b>, <b>pronunciation</b>, <b>part of speech</b>, <b>meaning</b>, <b>sentence</b>, <b>sentence meaning</b>. Only <b>word</b> and <b>meaning</b> are required. If a row also has a sentence and its meaning, that sentence is added to the Sentences tab. A row whose part of speech is <b>Đoạn văn</b> or <b>passage</b> becomes the passage of this notebook (one per notebook). Anything already in this notebook is skipped.</p>
+    <p class="import-help" id="csv-help-passages" hidden>Use the same file as for words. In a passage row, <b>word</b> is the title, <b>part of speech</b> is <b>Đoạn văn</b> or <b>passage</b>, <b>meaning</b> is the meaning of the title, <b>sentence</b> is the whole passage and <b>sentence meaning</b> is its meaning. Words written like <code>&lt;b&gt;tropical&lt;/b&gt;</code> are shown in bold. A notebook has one passage.</p>
     <div class="row">
       <label class="btn ghost file-btn">
-        <input type="file" id="csv-file" accept=".csv,text/csv">
-        Upload CSV
+        <input type="file" id="csv-file" accept=".xlsx,.csv,text/csv">
+        Upload Excel or CSV
       </label>
       <a class="icon-btn" id="csv-sample" href="/static/sample.csv" download="sample.csv">Download sample CSV</a>
     </div>
@@ -75,12 +85,25 @@
   </div>
   </details>
 
-  <div class="toolbar">
+  <!-- Flashcards: turn the card over to hear it and see its meaning and example; nothing to type, nothing saved -->
+  <div id="cards" hidden>
+    <div id="card-area">
+      <button type="button" class="flashcard" id="card"></button>
+      <div class="row card-nav">
+        <button type="button" class="btn ghost" id="card-prev">‹ Previous</button>
+        <span class="count" id="card-count" role="status"></span>
+        <button type="button" class="btn" id="card-next"></button>
+      </div>
+    </div>
+    <p class="empty" id="cards-empty">This notebook has no words or sentences yet.</p>
+  </div>
+
+  <div class="toolbar" id="book-toolbar">
     <div class="search">
       <label for="search">Search</label>
       <input type="text" id="search" placeholder="Type a sentence or meaning">
     </div>
     <span class="count" id="count"></span>
   </div>
-  <div class="sheet"><div id="list"></div></div>
+  <div class="sheet" id="list-sheet"><div id="list"></div></div>
 </section>

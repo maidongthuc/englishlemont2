@@ -66,7 +66,8 @@ begin
 end $$;
 alter table public.items add column if not exists legacy_progress jsonb;
 -- A single word (not a sentence) has its details here, e.g. {"ipa": "/ɡɪft/", "pos": "Danh từ"};
--- {} is a word without details; null is a sentence
+-- {} is a word without details; null is a sentence.
+-- A passage is stored here too: {"text": "...", "translation": "..."}, with its title in term and meaning
 alter table public.items add column if not exists word jsonb;
 
 -- ===== Progress (one row per person per sentence) =====

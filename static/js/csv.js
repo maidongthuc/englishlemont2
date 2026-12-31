@@ -1,5 +1,5 @@
-// Importing sentences or words from a CSV file
-/* ---------- Nhập câu hoặc từ vựng từ file CSV ---------- */
+// Importing sentences, words or passages from a CSV or Excel file
+/* ---------- Nhập câu hoặc từ vựng từ file CSV hoặc Excel ---------- */
 // Đọc CSV chuẩn: hỗ trợ ô có dấu phẩy trong ngoặc kép, "" là một dấu ", xuống dòng trong ô
 function parseCSV(text) {
   text = text.replace(/^\uFEFF/, "");
@@ -35,6 +35,8 @@ const WORD_COLUMNS = {
   sentence: ["sentence", "example", "example sentence", "câu", "câu ví dụ (en)", "câu ví dụ", "ví dụ"],
   sentenceMeaning: ["sentence meaning", "meaning of sentence", "example meaning", "nghĩa của câu", "nghĩa câu", "dịch câu ví dụ", "dịch ví dụ"],
 };
+// Dòng có từ loại này là đoạn văn: cột word là tên đoạn văn, cột sentence là cả đoạn văn
+const PASSAGE_POS = ["đoạn văn", "bài đọc", "passage", "paragraph"];
 const cleanHeader = (row) => row.map(x => x.normalize("NFC").trim().toLowerCase().replace(/[\s_]+/g, " "));
 
 // Vị trí từng cột nếu dòng đầu là tiêu đề của file từ vựng, không phải thì null
@@ -59,14 +61,19 @@ $("csv-file").addEventListener("change", async (e) => {
   const msg = $("csv-msg");
   msg.classList.remove("error");
   let rows;
-  try { rows = parseCSV(await file.text()); }
-  catch { msg.textContent = "Could not read this file."; msg.classList.add("error"); return; }
+  try {
+    const buffer = await file.arrayBuffer();
+    // File Excel (.xlsx) là file zip, luôn bắt đầu bằng "PK"
+    const isExcel = new TextDecoder().decode(buffer.slice(0, 2)) === "PK";
+    rows = isExcel ? await parseXLSX(buffer) : parseCSV(new TextDecoder().decode(buffer));
+  }
+  catch { msg.textContent = "Could not read this file. Use an Excel file (.xlsx) or a CSV file."; msg.classList.add("error"); return; }
 
   // File có cột phiên âm hoặc từ loại là file từ vựng, dù đang mở tab Sentences
   const header = wordHeader(rows[0]);
   // Ngược lại, file "sentence, meaning" luôn là file câu, dù đang mở tab Words
   const sentenceFile = !header && WORD_COLUMNS.sentence.includes(cleanHeader(rows[0] || [])[0]);
-  const isWords = !sentenceFile && (currentKind === "word" || (!!header && Object.keys(header).length > 2));
+  const isWords = !sentenceFile && (currentKind !== "sentence" || (!!header && Object.keys(header).length > 2));
   if (isWords && !wordsReady) { msg.textContent = WORDS_NOT_READY; msg.classList.add("error"); return; }
   let columns = { term: 0, meaning: 1 };
   if (isWords) {
@@ -79,13 +86,14 @@ $("csv-file").addEventListener("change", async (e) => {
   if (rows.length && (isWords ? header : HEADER_WORDS.includes(cleanHeader(rows[0])[0]))) rows.shift();
 
   const added = [];
-  const existing = { word: new Set(), sentence: new Set() };
+  const existing = { word: new Set(), sentence: new Set(), passage: new Set() };
   for (const x of items) if (x.notebookId === currentBook) existing[kindOf(x)].add(sameKey(kindOf(x), x.term));
-  const dup = { word: 0, sentence: 0 }, bad = { word: 0, sentence: 0 };
+  const dup = { word: 0, sentence: 0, passage: 0 }, bad = { word: 0, sentence: 0, passage: 0 };
   function add(kind, term, meaning, word) {
     if (!term && !meaning) return; // ô trống
-    if (!term || !meaning) { bad[kind]++; return; }
-    if (existing[kind].has(sameKey(kind, term))) { dup[kind]++; return; }
+    if (!term || !(kind === "passage" ? word.text : meaning)) { bad[kind]++; return; }
+    // Mỗi sổ chỉ có một đoạn văn
+    if (kind === "passage" ? existing.passage.size : existing[kind].has(sameKey(kind, term))) { dup[kind]++; return; }
     existing[kind].add(sameKey(kind, term));
     const it = { id: uid(), term, meaning, notebookId: currentBook, createdAt: Date.now() };
     if (word) it.word = word;
@@ -94,6 +102,12 @@ $("csv-file").addEventListener("change", async (e) => {
   for (const r of rows) {
     const cell = (key) => (r[columns[key]] || "").trim();
     if (!isWords) { add("sentence", cell("term"), cell("meaning")); continue; }
+    if (PASSAGE_POS.includes(cleanHeader([cell("pos")])[0])) {
+      const passage = { text: withLines(cell("sentence")) };
+      if (cell("sentenceMeaning")) passage.translation = withLines(cell("sentenceMeaning"));
+      add("passage", cell("term"), cell("meaning"), passage);
+      continue;
+    }
     const word = {};
     for (const key of Object.keys(WORD_FIELDS)) if (cell(key)) word[key] = cell(key);
     add("word", cell("term"), cell("meaning"), word);
@@ -102,9 +116,9 @@ $("csv-file").addEventListener("change", async (e) => {
   }
 
   const notes = [];
-  for (const k of ["word", "sentence"]) {
-    if (dup[k]) notes.push(`${plural(dup[k], k)} already in the notebook`);
-    if (bad[k]) notes.push(`${plural(bad[k], k)} incomplete (${k} or meaning missing)`);
+  for (const k of ["word", "sentence", "passage"]) {
+    if (dup[k]) notes.push(`${plural(dup[k], k)} ${k === "passage" ? "(a notebook has only one)" : "already in the notebook"}`);
+    if (bad[k]) notes.push(`${plural(bad[k], k)} incomplete (${k === "passage" ? "title or text" : `${k} or meaning`} missing)`);
   }
   const skipped = notes.length ? ` Skipped: ${notes.join(", ")}.` : "";
   if (!added.length) {
@@ -115,10 +129,12 @@ $("csv-file").addEventListener("change", async (e) => {
   items.push(...added);
   try {
     await persist();
-    // File từ vựng thì mở tab Words, file câu thì mở tab Sentences, để thấy ngay phần vừa thêm
-    if (kind !== currentKind) openBook(currentBook, kind); else renderBook();
+    // File từ vựng thì mở tab Words, file câu thì mở tab Sentences, để thấy ngay phần vừa thêm.
+    // Chỉ thêm được đoạn văn thì mở tab Passage
+    const tab = added.every(x => kindOf(x) === "passage") ? "passage" : kind;
+    if (tab !== currentKind) openBook(currentBook, tab); else renderBook();
     $("book-editor").open = true; // để thấy thông báo bên dưới
-    msg.textContent = `Added ${countText(added).replace(" · ", " and ")} from “${file.name}”.${skipped}`;
+    msg.textContent = `Added ${new Intl.ListFormat("en").format(countText(added).split(" · "))} from “${file.name}”.${skipped}`;
   } catch {
     const ids = new Set(added.map(x => x.id));
     items = items.filter(x => !ids.has(x.id));
