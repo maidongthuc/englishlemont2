@@ -1,4 +1,6 @@
 from io import BytesIO
+import functools
+import hashlib
 import importlib.util
 import json
 import os
@@ -7,6 +9,7 @@ import urllib.error
 import urllib.request
 
 from flask import Flask, abort, jsonify, redirect, render_template, request, send_file, send_from_directory, url_for
+from werkzeug.utils import safe_join
 from gtts import gTTS
 from gtts.tts import gTTSError
 
@@ -184,16 +187,39 @@ def exam_file(year, test, name):
     return send_from_directory(os.path.join(TOEIC_DIR, ETS_FOLDERS[year], f"exam{test}"), name)
 
 
+@functools.lru_cache(maxsize=256)
+def file_hash(path, changed):
+    # changed (the file time) is only here so an edited file is read again while the app runs
+    with open(path, "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest()[:12]
+
+
+def asset_version(path):
+    # From the content, not the file time: Vercel gives every file the same time
+    full = safe_join(app.static_folder, path)
+    try:
+        return file_hash(full, os.stat(full).st_mtime_ns) if full else None
+    except OSError:
+        return None
+
+
 @app.context_processor
 def static_assets():
-    # asset("js/learn.js") -> /static/js/learn.js?v=<file time>: browsers fetch the new file after each change
+    # asset("js/learn.js") -> /static/js/learn.js?v=<content hash>: browsers fetch the new file after each change
     def asset(path):
-        try:
-            version = int(os.path.getmtime(os.path.join(app.static_folder, path)))
-        except OSError:
-            version = 0
-        return url_for("static", filename=path, v=version)
+        return url_for("static", filename=path, v=asset_version(path))
     return {"asset": asset}
+
+
+@app.after_request
+def cache_assets(response):
+    # An address with the current ?v= never changes content: browsers and Vercel's CDN (s-maxage) keep it for a year.
+    # Without it, or with an old one, browsers ask again each time (Flask's default).
+    if request.endpoint == "static" and response.status_code in (200, 304):
+        version = request.args.get("v")
+        if version and version == asset_version(request.view_args["filename"]):
+            response.headers["Cache-Control"] = "public, max-age=31536000, s-maxage=31536000, immutable"
+    return response
 
 
 # Each page loads only its own parts (templates/partials) and scripts (static/js, between core + auth and main)
